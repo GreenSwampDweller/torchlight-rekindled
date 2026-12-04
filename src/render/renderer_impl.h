@@ -651,6 +651,11 @@ struct Renderer::Impl : tl::core::World {
     /// its bag, for the same turns as the pad's own presses.
     tl::core::HotbarButton second_skill_tap = tl::core::HotbarButton::None;
     bool second_bag_tap = false;
+    /// ...and a tap on its skill set button.
+    bool second_set_tap = false;
+    /// `dpad_skill_sets`: the D-pad's left and right held, for the pet's two commands there.
+    bool dpad_left_held = false;
+    bool dpad_right_held = false;
     /// ...and on one of its spell buttons: the slot of the spell to cast, or -1.
     int second_spell_tap = -1;
     void second_screen_gone();
@@ -1010,6 +1015,13 @@ struct Renderer::Impl : tl::core::World {
     void toggle_item_compare();
     void step_item_tooltips(float dt);
     void show_item_tooltips();
+    bool focused_tray_item(const tl::core::Inventory*& held_in, int& slot,
+                           tl::core::EquipmentTooltipContext& context);
+    /// PORT: the second display's item windows (render/second_screen.h), and the cursor they
+    /// were last made for and how many frames ago.
+    void step_second_item_tips();
+    int second_item_key = -1;
+    int second_item_age = 0;
     std::vector<tl::core::EquipmentTooltip> item_tooltips(const tl::core::Inventory& held_in,
                                                           int slot,
                                                           tl::core::EquipmentTooltipContext context,

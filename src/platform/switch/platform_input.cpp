@@ -160,8 +160,10 @@ InputState poll_platform_input() {
     }
     // The D-pad, which nothing else on the game screen uses: Up cycles the pet's stance and Down
     // sends it shopping.
-    in.pet_stance = (held & HidNpadButton_Up) != 0;
-    in.pet_town = (held & HidNpadButton_Down) != 0;
+    in.pet_stance = in.dpad_up = (held & HidNpadButton_Up) != 0;
+    in.pet_town = in.dpad_down = (held & HidNpadButton_Down) != 0;
+    in.dpad_left = (held & HidNpadButton_Left) != 0;
+    in.dpad_right = (held & HidNpadButton_Right) != 0;
     return in;
 }
 

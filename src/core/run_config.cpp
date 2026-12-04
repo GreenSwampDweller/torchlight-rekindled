@@ -65,7 +65,15 @@ std::string run_config_text(const RunConfig& defaults) {
         << "fps_limit=" << defaults.fps_limit << "\n"
         << "# aim_at_target: 1 puts a pad skill cast at a spot (Ember Strike, say) on the\n"
         << "# highlighted foe; 0 casts it a set distance ahead, as the console did.\n"
-        << "aim_at_target=" << (defaults.aim_at_target ? 1 : 0) << "\n";
+        << "aim_at_target=" << (defaults.aim_at_target ? 1 : 0) << "\n"
+        << "# dpad_skill_sets: 1 gives the D-pad's up and down to skill sets 1 and 2 in play\n"
+        << "# and its left and right to the pet (stance, town), and the D-pad no longer walks;\n"
+        << "# on the inventory it steps the tabs and item compare moves to the right stick's\n"
+        << "# click. 0 keeps the console's layout.\n"
+        << "dpad_skill_sets=" << (defaults.dpad_skill_sets ? 1 : 0) << "\n"
+        << "# bumper_next_potion: 1 has a bumper that is out of its potion drink the next size\n"
+        << "# carried; 0 leaves it with nothing to drink, as the console did.\n"
+        << "bumper_next_potion=" << (defaults.bumper_next_potion ? 1 : 0) << "\n";
     if (kModsPage) {
         out << "# mods_menu: 1 shows the mods page before the game; 0 skips it and starts\n"
             << "# without any mods.\n"
@@ -105,6 +113,8 @@ RunConfig parse_run_config(const std::string& text, const RunConfig& defaults) {
         if (key == "second_screen") config.second_screen = on;
         if (key == "mouse") config.mouse = on;
         if (key == "aim_at_target") config.aim_at_target = on;
+        if (key == "dpad_skill_sets") config.dpad_skill_sets = on;
+        if (key == "bumper_next_potion") config.bumper_next_potion = on;
         if (key == "fps_limit") {
             const long number = std::strtol(value.c_str(), nullptr, 10);
             if (number >= 0 && number <= 1000) config.fps_limit = static_cast<unsigned>(number);

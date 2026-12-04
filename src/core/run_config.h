@@ -70,6 +70,14 @@ struct RunConfig {
     /// INVENTED: a pad skill cast at a spot lands on the highlighted foe, not at a
     /// fixed distance ahead; off keeps the console's aim.
     bool aim_at_target = true;
+    /// INVENTED: the D-pad's other layout. In play its up and down are the two skill sets,
+    /// its left and right the pet's stance and its trip to town, and it does not walk; on
+    /// the inventory its left and right step the tabs and item compare is the right stick's
+    /// click. Off keeps the console's layout.
+    bool dpad_skill_sets = false;
+    /// INVENTED: a bumper out of the potion it is bound to drinks the next size carried.
+    /// Off keeps the console's bumpers, which then do nothing.
+    bool bumper_next_potion = false;
 };
 
 /// The text a new `config.txt` holds: `defaults` written out, with a line
