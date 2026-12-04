@@ -63,6 +63,12 @@ struct InputState {
     /// button codes 3 and 4, which an item tray gives to item compare.
     /// On a desktop keyboard, C.
     float dpad_x = 0.0f;
+    /// PORT: the D-pad's four buttons as they are, from a pad alone (no key stands in for
+    /// them): what `dpad_skill_sets` gives other jobs than the console's.
+    bool dpad_up = false;
+    bool dpad_down = false;
+    bool dpad_left = false;
+    bool dpad_right = false;
     float look_x = 0.0f;
 
     /// A: interact, confirm, move a line of dialogue on early. Space or Enter on

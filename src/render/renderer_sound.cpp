@@ -1,6 +1,7 @@
 // The renderer's implementation: interaction, music, banners, sounds and voices, path blockers, unit index.
 // Split from renderer.cpp; the shared
 // declarations are in renderer_impl.h.
+#include "core/run_config.h"
 #include "core/sound_object.h"
 #include "core/unit_stats_reader.h"
 #include "render/renderer_impl.h"
@@ -342,6 +343,17 @@ void Renderer::Impl::refresh_game_hud() {
         const int64_t guid = player_skills.second_slots()[i];
         if (guid == -1) continue;
         const tl::core::ItemStats* item = items.find_by_guid(guid);
+        // INVENTED (`bumper_next_potion`): a bumper shows the potion it would drink and how
+        // many of the kind are carried, all sizes (`potion_slot_for`).
+        if (slot < 2 && item != nullptr && tl::core::run_config().bumper_next_potion) {
+            const int drunk = tl::core::potion_slot_for(player_inventory, *item);
+            const std::string& icon =
+                drunk >= 0 ? player_inventory.slots()[static_cast<size_t>(drunk)].item.icon
+                           : item->icon;
+            state.slots[i] =
+                tl::core::item_slot_view(icon, tl::core::potion_count_for(player_inventory, *item));
+            continue;
+        }
         state.slots[i] =
             tl::core::item_slot_view(item != nullptr ? item->icon : std::string(),
                                      tl::core::equipment_count_of_guid(player_inventory, guid));

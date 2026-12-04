@@ -1,6 +1,7 @@
 // The renderer's implementation: camera follow, stepping and driving the player, script events.
 // Split from renderer.cpp; the shared
 // declarations are in renderer_impl.h.
+#include "core/run_config.h"
 #include "core/section_profile.h"
 #include "render/renderer_impl.h"
 #include "render/unit_opacity.h"
@@ -764,10 +765,16 @@ void Renderer::Impl::drive_player(float delta) {
     // Automap controls: toggle with 'M' / Right Stick click (a turned free camera's reset), zoom
     const bool map_toggle_edge = in.map_toggle && !map_toggle_held && !game_camera.touch.took_r3;
     map_toggle_held = in.map_toggle;
-    if (map_toggle_edge) {
-        // PORT: with the small map on a second display the button turns that map between its
-        // two views, there: the full screen map would take the main screen and leave the
-        // second one empty.
+    // INVENTED (`dpad_skill_sets`): the D-pad's other layout, here and below.
+    const bool pad_layout = tl::core::run_config().dpad_skill_sets;
+    // With it, on the inventory's own screen the button is item compare instead (below): the
+    // D-pad's left and right, which the console gives that, step the tabs. PORT: and with the
+    // small map on a second display it turns that map between its two views, there: the full
+    // screen map would take the main screen and leave the second one empty.
+    const bool compare_button =
+        pad_layout && inventory_menu.visible() && inventory_menu.menu_mode() == MenuMode::Inventory;
+    const bool compare_button_edge = map_toggle_edge && compare_button;
+    if (map_toggle_edge && !compare_button) {
         if (automap.on_second_screen()) {
             if (automap.toggle_second_screen_level_map()) apply_second_screen(true);
         } else {
@@ -787,6 +794,18 @@ void Renderer::Impl::drive_player(float delta) {
     const bool pet_town_edge = in.pet_town && !pet_town_held;
     pet_stance_held = in.pet_stance;
     pet_town_held = in.pet_town;
+    // `dpad_skill_sets`: the pet's two commands are the D-pad's left and right (a key's
+    // still its own), and its up and down the two skill sets in play, as on the skills tab.
+    const bool dpad_left_edge = in.dpad_left && !dpad_left_held;
+    const bool dpad_right_edge = in.dpad_right && !dpad_right_held;
+    dpad_left_held = in.dpad_left;
+    dpad_right_held = in.dpad_right;
+    const bool pet_stance_command =
+        pad_layout ? dpad_left_edge || (pet_stance_edge && !in.dpad_up) : pet_stance_edge;
+    const bool pet_town_command =
+        pad_layout ? dpad_right_edge || (pet_town_edge && !in.dpad_down) : pet_town_edge;
+    const bool set_one_edge = pad_layout && pet_stance_edge && in.dpad_up;
+    const bool set_two_edge = pad_layout && pet_town_edge && in.dpad_down;
     // The skills tab gives the D-pad's up and down to the two skill sets
     // (buttons 1 and 2), so the pet's two jobs wait.
     const bool skills_tab_open =
@@ -798,7 +817,7 @@ void Renderer::Impl::drive_player(float delta) {
     // PORT: and under any of the menu's screens the D-pad moves the cursor, so a press there
     // is not one of the pet's commands as well.
     const bool pet_commands_wait = skills_tab_open || pet_dialog_up || inventory_menu.visible();
-    if (pet_stance_edge && pet.alive() && !pet_commands_wait) {
+    if (pet_stance_command && pet.alive() && !pet_commands_wait) {
         pet.cycle_stance();
         apply_pet_stance();
         const tl::core::PetStance stance = pet.stance();
@@ -807,7 +826,7 @@ void Renderer::Impl::drive_player(float delta) {
                                                                           : "passive");
         refresh_game_hud();
     }
-    if (pet_town_edge && !pet_commands_wait) {
+    if (pet_town_command && !pet_commands_wait) {
         send_pet_to_town();
         update_menu();
     }
@@ -917,11 +936,15 @@ void Renderer::Impl::drive_player(float delta) {
         if (inventory_menu.menu_mode() == MenuMode::Inventory) {
             const bool vendor_screen = inventory_menu.vendor() != VendorScreen::None;
             const bool vendor_tray = inventory_menu.focused_tray() == InventoryMenu::Tray::Vendor;
+            // `dpad_skill_sets`: the D-pad's left and right step the tabs as the left stick
+            // does. Its share of `move_x` is what the stick alone does not account for.
+            const float dpad_step = pad_layout ? in.move_x - in.stick_x : 0.0f;
+            const float tab_x = std::abs(in.stick_x) > 0.5f ? in.stick_x : dpad_step;
             if (vendor_screen) {
                 tray_bumpers(true, tab_next_edge, tab_prev_edge);
-                if (std::abs(in.stick_x) > 0.5f) {
+                if (std::abs(tab_x) > 0.5f) {
                     if (!inventory_stick_x_held) {
-                        inventory_menu.step_tray_tab(in.stick_x > 0.0f ? 1 : -1);
+                        inventory_menu.step_tray_tab(tab_x > 0.0f ? 1 : -1);
                         play_ui(tl::core::InterfaceSound::Navigate);
                         update_menu();
                     }
@@ -931,9 +954,9 @@ void Renderer::Impl::drive_player(float delta) {
                 }
             } else {
                 tray_bumpers(false, tab_next_edge, tab_prev_edge);
-                if (std::abs(in.stick_x) > 0.5f) {
+                if (std::abs(tab_x) > 0.5f) {
                     if (!inventory_stick_x_held) {
-                        inventory_menu.step_bag_tab(in.stick_x > 0.0f ? 1 : -1);
+                        inventory_menu.step_bag_tab(tab_x > 0.0f ? 1 : -1);
                         play_ui(tl::core::InterfaceSound::Navigate);
                         update_menu();
                     }
@@ -942,10 +965,13 @@ void Renderer::Impl::drive_player(float delta) {
                     inventory_stick_x_held = false;
                 }
             }
-            // The D-pad's left and right (codes 3 and 4) on the focused tray:
-            // item compare.
-            const bool compare_edge = in.dpad_x != 0.0f && !item_compare_held;
-            item_compare_held = in.dpad_x != 0.0f;
+            // Item compare: the console's codes 3 and 4 on the focused tray, the D-pad's
+            // left and right. `dpad_skill_sets`: the right stick's click (above), the D-pad
+            // stepping the tabs; a keyboard's C still, which is those codes with no D-pad
+            // behind them.
+            const bool key_compare = in.dpad_x != 0.0f && std::abs(dpad_step) < 0.5f;
+            const bool compare_edge = compare_button_edge || (key_compare && !item_compare_held);
+            item_compare_held = key_compare;
             if (compare_edge) toggle_item_compare();
             step_item_tooltips(delta);
 
@@ -1211,13 +1237,16 @@ void Renderer::Impl::drive_player(float delta) {
     }
     // The hotbar: LB/RB potions; Y, B, LT, RT the mapped skills (over
     // CPlayer +0x840/+0x890). Nothing under the letterbox; B stays a cutscene's skip.
-    // PORT: the second display's skill set button: the other set, in play. `switch_skill_set`
-    // with the skills menu shut refuses a set with nothing on its four buttons, as the console
-    // does.
-    if (free_to_act && !hud.letterboxed() && second_set_tap) {
-        const int other = player_skills.skill_set() == 0 ? 1 : 0;
+    // The skill sets in play. `dpad_skill_sets`: as the skills tab has them, the D-pad's up
+    // is the first and its down the second. PORT: the second display's button is the other
+    // one. `switch_skill_set` with the skills menu shut refuses a set with nothing on its four
+    // buttons, as the console does.
+    if (free_to_act && !hud.letterboxed() && (set_one_edge || set_two_edge || second_set_tap)) {
+        const int wanted = set_one_edge   ? 0
+                           : set_two_edge ? 1
+                                          : (player_skills.skill_set() == 0 ? 1 : 0);
         const tl::core::SkillSetSwitch switched =
-            tl::core::switch_skill_set(player_skills, other, /*skills_menu_open=*/false);
+            tl::core::switch_skill_set(player_skills, wanted, /*skills_menu_open=*/false);
         if (switched == tl::core::SkillSetSwitch::Switched) {
             play_ui(tl::core::InterfaceSound::SkillAssign);
             refresh_game_hud();
@@ -1282,18 +1311,26 @@ void Renderer::Impl::drive_player(float delta) {
             second_skill_tap = tl::core::HotbarButton::None;
         }
         release_held_skill(pressed, held, (in.confirm && !confirm_held) || action_x_edge);
-        step_hotbar(pressed, held, in.move_x, in.move_y);
+        step_hotbar(pressed, held, pad_layout ? in.stick_x : in.move_x,
+                    pad_layout ? in.stick_y : in.move_y);
     }
     // After the slot loop: the hold and aim, the press, the
     // handler. attack_held is +0x55; a menu marks X in +0x57 instead,
     // so X still down when a menu goes is a fresh press.
-    step_attack_button(delta, attack_down, attack_down && !attack_held, in.move_x, in.move_y);
+    step_attack_button(delta, attack_down, attack_down && !attack_held,
+                       pad_layout ? in.stick_x : in.move_x, pad_layout ? in.stick_y : in.move_y);
     confirm_held = in.confirm;
     attack_held = attack_down;
 
     // Under the hold the stick aims and does not walk (the walk
     // is called only with `+0x1fe` clear).
     tl::core::InputState walk_in = in;
+    // `dpad_skill_sets`: the D-pad in play is the skill sets and the pet's commands, and
+    // does not walk: the stick alone does.
+    if (pad_layout) {
+        walk_in.move_x = in.stick_x;
+        walk_in.move_y = in.stick_y;
+    }
     if (held_before) {
         walk_in.move_x = 0.0f;
         walk_in.move_y = 0.0f;

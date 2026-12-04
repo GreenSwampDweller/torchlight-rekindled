@@ -151,6 +151,36 @@ TL_TEST(an_item_slot_counts_what_the_bag_holds_and_greys_at_none) {
     TL_CHECK(view.text.empty());
 }
 
+// `bumper_next_potion`: the bound potion while one is carried, else the smallest of its kind.
+TL_TEST(a_bumper_out_of_its_potion_takes_the_next_size) {
+    const auto potion = [](const char* name, int64_t guid, int level, int effect) {
+        tl::core::ItemStats item;
+        item.name = name;
+        item.unittype = "POTION";
+        item.unit_guid = guid;
+        item.level = level;
+        item.max_stack = 20;
+        tl::core::Effect does;
+        does.type = effect;
+        item.effects.push_back(does);
+        return item;
+    };
+    const tl::core::ItemStats mana = potion("Mana Potion", 1, 1, 7);
+    tl::core::Inventory inv;
+    inv.pickup_into_slot(potion("Mana Potion 4", 4, 30, 7), 2, 19);
+    inv.pickup_into_slot(potion("Mana Potion 2", 2, 10, 7), 3, 20);
+    inv.pickup_into_slot(potion("Health Potion", 9, 1, 8), 5, 21);
+    TL_CHECK_EQ(tl::core::potion_slot_for(inv, mana), 20);
+    TL_CHECK_EQ(tl::core::potion_count_for(inv, mana), 5);
+    inv.pickup_into_slot(mana, 1, 22);
+    TL_CHECK_EQ(tl::core::potion_slot_for(inv, mana), 22);
+    TL_CHECK_EQ(tl::core::potion_count_for(inv, mana), 6);
+    tl::core::Inventory none;
+    none.pickup_into_slot(potion("Health Potion", 9, 1, 8), 5, 21);
+    TL_CHECK_EQ(tl::core::potion_slot_for(none, mana), -1);
+    TL_CHECK_EQ(tl::core::potion_count_for(none, mana), 0);
+}
+
 // `CInventory::getEquipmentCountOfGuid`: stacks summed, an item
 // that cannot stack counted once.
 TL_TEST(the_count_sums_every_stack_of_the_guid) {
