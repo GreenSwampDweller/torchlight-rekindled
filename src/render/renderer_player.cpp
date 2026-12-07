@@ -765,7 +765,14 @@ void Renderer::Impl::drive_player(float delta) {
     const bool map_toggle_edge = in.map_toggle && !map_toggle_held && !game_camera.touch.took_r3;
     map_toggle_held = in.map_toggle;
     if (map_toggle_edge) {
-        automap.cycle_mode();
+        // PORT: with the small map on a second display the button turns that map between its
+        // two views, there: the full screen map would take the main screen and leave the
+        // second one empty.
+        if (automap.on_second_screen()) {
+            if (automap.toggle_second_screen_level_map()) apply_second_screen(true);
+        } else {
+            automap.cycle_mode();
+        }
     }
     if (in.map_zoom_in) {
         automap.zoom_in();
@@ -1204,6 +1211,21 @@ void Renderer::Impl::drive_player(float delta) {
     }
     // The hotbar: LB/RB potions; Y, B, LT, RT the mapped skills (over
     // CPlayer +0x840/+0x890). Nothing under the letterbox; B stays a cutscene's skip.
+    // PORT: the second display's skill set button: the other set, in play. `switch_skill_set`
+    // with the skills menu shut refuses a set with nothing on its four buttons, as the console
+    // does.
+    if (free_to_act && !hud.letterboxed() && second_set_tap) {
+        const int other = player_skills.skill_set() == 0 ? 1 : 0;
+        const tl::core::SkillSetSwitch switched =
+            tl::core::switch_skill_set(player_skills, other, /*skills_menu_open=*/false);
+        if (switched == tl::core::SkillSetSwitch::Switched) {
+            play_ui(tl::core::InterfaceSound::SkillAssign);
+            refresh_game_hud();
+        } else if (switched == tl::core::SkillSetSwitch::Refused) {
+            play_ui(tl::core::InterfaceSound::Error);
+        }
+    }
+    second_set_tap = false;
     if (free_to_act && !hud.letterboxed()) {
         // PORT: the second display's portal button: the first Town Portal Scroll carried, used
         // as the bag's A uses it (and refused where it is: in town, the voice says so).
@@ -1523,8 +1545,10 @@ void Renderer::Impl::apply_script_events(const std::vector<tl::core::ScriptEvent
                     const size_t machines = nested_scripts.size();
                     for (size_t i = 0; i < machines; ++i) {
                         NestedScript& machine = nested_scripts[i];
-                        if (machine.owner != event.node_id || machine.owner_nodes != &nodes) continue;
-                        if (machine.particle || !machine.script.layout_timelines_unstarted()) continue;
+                        if (machine.owner != event.node_id || machine.owner_nodes != &nodes)
+                            continue;
+                        if (machine.particle || !machine.script.layout_timelines_unstarted())
+                            continue;
                         std::vector<tl::core::ScriptEvent> inner;
                         machine.running = true;
                         machine.script.play_layout_timelines(quest_log.state(), inner,
