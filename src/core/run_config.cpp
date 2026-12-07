@@ -94,6 +94,30 @@ std::string run_config_text(const RunConfig& defaults) {
     return out.str();
 }
 
+namespace {
+
+// The on/off keys and the switch each sets.
+struct Switch {
+    const char* name;
+    bool RunConfig::*field;
+};
+constexpr Switch kSwitches[] = {
+    {"debug", &RunConfig::debug},
+    {"logs", &RunConfig::logs},
+    {"fps", &RunConfig::fps},
+    {"fullscreen", &RunConfig::fullscreen},
+    {"vsync", &RunConfig::vsync},
+    {"free_camera", &RunConfig::free_camera},
+    {"mods_menu", &RunConfig::mods_menu},
+    {"second_screen", &RunConfig::second_screen},
+    {"mouse", &RunConfig::mouse},
+    {"aim_at_target", &RunConfig::aim_at_target},
+    {"dpad_skill_sets", &RunConfig::dpad_skill_sets},
+    {"bumper_next_potion", &RunConfig::bumper_next_potion},
+};
+
+}  // namespace
+
 RunConfig parse_run_config(const std::string& text, const RunConfig& defaults) {
     RunConfig config = defaults;
     std::istringstream lines(text);
@@ -103,18 +127,9 @@ RunConfig parse_run_config(const std::string& text, const RunConfig& defaults) {
         const std::string key = key_of(line, &value);
         if (key.empty() || value.empty()) continue;
         const bool on = value != "0" && value != "off" && value != "false" && value != "no";
-        if (key == "debug") config.debug = on;
-        if (key == "logs") config.logs = on;
-        if (key == "fps") config.fps = on;
-        if (key == "fullscreen") config.fullscreen = on;
-        if (key == "vsync") config.vsync = on;
-        if (key == "free_camera") config.free_camera = on;
-        if (key == "mods_menu") config.mods_menu = on;
-        if (key == "second_screen") config.second_screen = on;
-        if (key == "mouse") config.mouse = on;
-        if (key == "aim_at_target") config.aim_at_target = on;
-        if (key == "dpad_skill_sets") config.dpad_skill_sets = on;
-        if (key == "bumper_next_potion") config.bumper_next_potion = on;
+        for (const auto& [name, field] : kSwitches) {
+            if (key == name) config.*field = on;
+        }
         if (key == "fps_limit") {
             const long number = std::strtol(value.c_str(), nullptr, 10);
             if (number >= 0 && number <= 1000) config.fps_limit = static_cast<unsigned>(number);

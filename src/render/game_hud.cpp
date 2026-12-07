@@ -1244,9 +1244,9 @@ void GameHud::layout_labels() {
         });
         std::vector<tl::core::ItemLabelRect> ordered(shown);
         for (size_t i = 0; i < shown; ++i) ordered[i] = rects[by_order[i]];
-        const tl::core::ItemLabelFrame frame{kLabelFrameLeft, kLabelFrameTop + kStackedLabelFade / 2.0f,
-                                             kLabelFrameGrowWide,
-                                             kLabelFrameGrowTall - kStackedLabelFade};
+        const tl::core::ItemLabelFrame frame{
+            kLabelFrameLeft, kLabelFrameTop + kStackedLabelFade / 2.0f, kLabelFrameGrowWide,
+            kLabelFrameGrowTall - kStackedLabelFade};
         tl::core::stack_item_labels(ordered, frame, kStackedLabelGap, kConsoleLines);
         for (size_t i = 0; i < shown; ++i) rects[by_order[i]] = ordered[i];
     }

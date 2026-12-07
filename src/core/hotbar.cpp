@@ -104,8 +104,12 @@ HotbarSlotView item_slot_view(const std::string& icon, int count) {
 
 bool same_potion_kind(const ItemStats& bound, const ItemStats& item) {
     if (item.unit_guid == bound.unit_guid) return true;
-    if (bound.effects.empty() || item.effects.empty()) return false;
-    return item.unittype == bound.unittype && item.effects[0].type == bound.effects[0].type;
+    if (bound.effects.empty() || item.unittype != bound.unittype) return false;
+    if (item.effects.size() != bound.effects.size()) return false;
+    for (size_t i = 0; i < item.effects.size(); ++i) {
+        if (item.effects[i].type != bound.effects[i].type) return false;
+    }
+    return true;
 }
 
 int potion_slot_for(const Inventory& inventory, const ItemStats& bound) {

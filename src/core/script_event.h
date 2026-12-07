@@ -109,7 +109,7 @@ struct ScriptEvent {
     bool on = false;  ///< SetVisible / SetEnabled / GameState / PlayerEnabled
     /// SetEnabled: the node is a plain `Layout Link` (not a particle or timeline link).
     bool plain_link = false;
-    Vec3 position;    ///< MoveNode, CameraLookAt, MoveUnit, WalkPlayer, Spawn
+    Vec3 position;  ///< MoveNode, CameraLookAt, MoveUnit, WalkPlayer, Spawn
 
     /// CameraOn: the node the camera follows, or 0.
     int64_t follow_id = 0;

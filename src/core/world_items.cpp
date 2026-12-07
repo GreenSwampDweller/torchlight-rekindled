@@ -264,8 +264,9 @@ void World::populate_quests() {
     for (const Tries& t : tries) {
         if (t.placed != 0) continue;
         if (quest_log.unplace(t.tag)) {
-            TL_LOG_WARN("quest '%s': objective %d placed nothing; it is tried again on the next load",
-                        t.tag.quest.c_str(), t.tag.objective);
+            TL_LOG_WARN(
+                "quest '%s': objective %d placed nothing; it is tried again on the next load",
+                t.tag.quest.c_str(), t.tag.objective);
         }
     }
 }

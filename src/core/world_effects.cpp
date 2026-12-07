@@ -440,7 +440,7 @@ void World::step_hotbar(const std::array<bool, 7>& pressed, const std::array<boo
     pad_skill_target =
         pad_skill_point(*skill, stick_x, stick_y, down(tl::core::HotbarButton::LT) ? 1.0f : 0.0f,
                         down(tl::core::HotbarButton::RT) ? 1.0f : 0.0f);
-    // INVENTED (`aim_at_target`): a skill cast at a spot lands on the highlighted foe;
+    // DIVERGENCE (2026-12-04, `aim_at_target`): a skill cast at a spot lands on the highlighted foe;
     // aim_position_skill still keeps it within `RANGE`.
     if (pad_aim_unit.has_value() && tl::core::run_config().aim_at_target &&
         aims_at_position(*skill)) {

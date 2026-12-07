@@ -1348,6 +1348,18 @@ constexpr float kWalkRouteTimeout = 60.0f;
     std::abort();
 }
 
+#if defined(TL_HAVE_OGRE)
+// The character saved as the game goes to the background: Android may end it there.
+static void save_on_background([[maybe_unused]] tl::render::Renderer& renderer,
+                               [[maybe_unused]] const std::string& save_path) {
+#if defined(TL_PLATFORM_ANDROID)
+    tl::core::android::set_background_hook([&renderer, &save_path] {
+        if (!save_path.empty()) renderer.save_for_background(save_path);
+    });
+#endif
+}
+#endif
+
 #if defined(TL_PLATFORM_ANDROID)
 // Called by android_main(), which turns the activity and its args.txt into a
 // command line; a shared library has no main().
@@ -1479,12 +1491,7 @@ int main(int argc, char** argv) {
     rc.starting_fish = !opts.no_starting_fish;
 
     tl::render::Renderer renderer;
-#if defined(TL_PLATFORM_ANDROID)
-    // The character saved as the game goes to the background: Android may end it there.
-    tl::core::android::set_background_hook([&renderer, &save_path] {
-        if (!save_path.empty()) renderer.save_for_background(save_path);
-    });
-#endif
+    save_on_background(renderer, save_path);
     // Up, and past the mods page, before anything is built on the mods.
     const std::optional<int> ended = tl::render::start_renderer(
         renderer, rc, {opts.logic_trace, opts.passability_dump, opts.start_in_menu, argc, argv});

@@ -179,6 +179,19 @@ TL_TEST(a_bumper_out_of_its_potion_takes_the_next_size) {
     none.pickup_into_slot(potion("Health Potion", 9, 1, 8), 5, 21);
     TL_CHECK_EQ(tl::core::potion_slot_for(none, mana), -1);
     TL_CHECK_EQ(tl::core::potion_count_for(none, mana), 0);
+
+    // A potion whose first effect is the health potion's but that does more besides (the fish
+    // potions also restore mana) is another kind, however low its level.
+    const tl::core::ItemStats health = potion("Health Potion", 9, 1, 8);
+    tl::core::ItemStats fish = potion("Fish Potion", 12, 0, 8);
+    tl::core::Effect mana_too;
+    mana_too.type = 7;
+    fish.effects.push_back(mana_too);
+    tl::core::Inventory fished;
+    fished.pickup_into_slot(fish, 4, 23);
+    fished.pickup_into_slot(potion("Health Potion 2", 10, 5, 8), 2, 24);
+    TL_CHECK_EQ(tl::core::potion_slot_for(fished, health), 24);
+    TL_CHECK_EQ(tl::core::potion_count_for(fished, health), 2);
 }
 
 // `CInventory::getEquipmentCountOfGuid`: stacks summed, an item

@@ -67,16 +67,16 @@ struct RunConfig {
     bool second_screen = true;
     /// The PC's mouse and keyboard controls in place of the pad's.
     bool mouse = false;
-    /// INVENTED: a pad skill cast at a spot lands on the highlighted foe, not at a
-    /// fixed distance ahead; off keeps the console's aim.
+    /// DIVERGENCE (2026-12-04): a pad skill cast at a spot lands on the highlighted foe,
+    /// not at a fixed distance ahead, by default; off keeps the console's aim.
     bool aim_at_target = true;
-    /// INVENTED: the D-pad's other layout. In play its up and down are the two skill sets,
-    /// its left and right the pet's stance and its trip to town, and it does not walk; on
-    /// the inventory its left and right step the tabs and item compare is the right stick's
-    /// click. Off keeps the console's layout.
+    /// DIVERGENCE (2026-12-07): the D-pad's other layout. In play its up and down are the two skill
+    /// sets, its left and right the pet's stance and its trip to town, and it does not walk; on the
+    /// inventory its left and right step the tabs and item compare is the right stick's click. Off
+    /// keeps the console's layout.
     bool dpad_skill_sets = false;
-    /// INVENTED: a bumper out of the potion it is bound to drinks the next size carried.
-    /// Off keeps the console's bumpers, which then do nothing.
+    /// DIVERGENCE (2026-12-07): a bumper out of the potion it is bound to drinks the next size
+    /// carried. Off keeps the console's bumpers, which then do nothing.
     bool bumper_next_potion = false;
 };
 

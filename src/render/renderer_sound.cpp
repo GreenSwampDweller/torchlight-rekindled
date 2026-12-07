@@ -343,8 +343,8 @@ void Renderer::Impl::refresh_game_hud() {
         const int64_t guid = player_skills.second_slots()[i];
         if (guid == -1) continue;
         const tl::core::ItemStats* item = items.find_by_guid(guid);
-        // INVENTED (`bumper_next_potion`): a bumper shows the potion it would drink and how
-        // many of the kind are carried, all sizes (`potion_slot_for`).
+        // DIVERGENCE (2026-12-07): `bumper_next_potion`: a bumper shows the potion it would drink
+        // and how many of the kind are carried, all sizes (`potion_slot_for`).
         if (slot < 2 && item != nullptr && tl::core::run_config().bumper_next_potion) {
             const int drunk = tl::core::potion_slot_for(player_inventory, *item);
             const std::string& icon =

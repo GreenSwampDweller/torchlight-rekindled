@@ -765,7 +765,7 @@ void Renderer::Impl::drive_player(float delta) {
     // Automap controls: toggle with 'M' / Right Stick click (a turned free camera's reset), zoom
     const bool map_toggle_edge = in.map_toggle && !map_toggle_held && !game_camera.touch.took_r3;
     map_toggle_held = in.map_toggle;
-    // INVENTED (`dpad_skill_sets`): the D-pad's other layout, here and below.
+    // DIVERGENCE (2026-12-07): `dpad_skill_sets`: the D-pad's other layout, here and below.
     const bool pad_layout = tl::core::run_config().dpad_skill_sets;
     // With it, on the inventory's own screen the button is item compare instead (below): the
     // D-pad's left and right, which the console gives that, step the tabs. PORT: and with the
@@ -936,9 +936,9 @@ void Renderer::Impl::drive_player(float delta) {
         if (inventory_menu.menu_mode() == MenuMode::Inventory) {
             const bool vendor_screen = inventory_menu.vendor() != VendorScreen::None;
             const bool vendor_tray = inventory_menu.focused_tray() == InventoryMenu::Tray::Vendor;
-            // `dpad_skill_sets`: the D-pad's left and right step the tabs as the left stick
-            // does. Its share of `move_x` is what the stick alone does not account for.
-            const float dpad_step = pad_layout ? in.move_x - in.stick_x : 0.0f;
+            // `dpad_skill_sets`: the D-pad's left and right step the tabs, as the left stick does.
+            const float dpad_step =
+                pad_layout ? static_cast<float>(int{in.dpad_right} - int{in.dpad_left}) : 0.0f;
             const float tab_x = std::abs(in.stick_x) > 0.5f ? in.stick_x : dpad_step;
             if (vendor_screen) {
                 tray_bumpers(true, tab_next_edge, tab_prev_edge);
@@ -965,11 +965,11 @@ void Renderer::Impl::drive_player(float delta) {
                     inventory_stick_x_held = false;
                 }
             }
-            // Item compare: the console's codes 3 and 4 on the focused tray, the D-pad's
-            // left and right. `dpad_skill_sets`: the right stick's click (above), the D-pad
-            // stepping the tabs; a keyboard's C still, which is those codes with no D-pad
-            // behind them.
-            const bool key_compare = in.dpad_x != 0.0f && std::abs(dpad_step) < 0.5f;
+            // Item compare: the console's codes 3 and 4 on the focused tray,
+            // the D-pad's left and right. `dpad_skill_sets`: the right stick's click (above),
+            // the D-pad stepping the tabs; a keyboard's C still, which is those codes with no
+            // D-pad button behind them.
+            const bool key_compare = in.dpad_x != 0.0f && dpad_step == 0.0f;
             const bool compare_edge = compare_button_edge || (key_compare && !item_compare_held);
             item_compare_held = key_compare;
             if (compare_edge) toggle_item_compare();

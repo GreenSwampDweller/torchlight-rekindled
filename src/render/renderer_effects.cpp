@@ -559,8 +559,8 @@ void Renderer::Impl::activate_item_slot(int index) {
     const int64_t guid = player_skills.second_slots()[static_cast<size_t>(index)];
     if (guid == -1) return;
     int slot = tl::core::equipment_of_guid(player_inventory, guid);
-    // INVENTED (`bumper_next_potion`): a bumper out of its own potion drinks the next size
-    // up (`potion_slot_for`).
+    // DIVERGENCE (2026-12-07): `bumper_next_potion`: a bumper out of its own potion drinks the next
+    // size up (`potion_slot_for`).
     if (slot < 0 && index < 2 && tl::core::run_config().bumper_next_potion) {
         ensure_item_index();
         if (const tl::core::ItemStats* bound = items.find_by_guid(guid)) {

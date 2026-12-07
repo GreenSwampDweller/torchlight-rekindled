@@ -1395,9 +1395,9 @@ void InventoryMenu::set_widget_image(const std::string& widget_name,
     }
 }
 
-// INVENTED (`dpad_skill_sets`): item compare is the right stick's click, and the layout draws
-// the D-pad beside its caption. The art has no picture of a stick being pressed, so the
-// picture goes and the caption, moved into its place, says "R3".
+// DIVERGENCE (2026-12-07): `dpad_skill_sets`: item compare is the right stick's click, and the
+// layout draws the D-pad beside its caption. The art has no picture of a stick being pressed, so
+// the picture goes and the caption, moved into its place, says "R3".
 bool InventoryMenu::hide_compare_dpad() {
     const int parent = find_node_index_by_widget("master/ToggleItemCompare");
     if (parent < 0) return false;
