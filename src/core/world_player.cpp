@@ -94,7 +94,14 @@ void World::speaker_looks_at_player(const std::string& unit) {
 // or `removeFromAvoidanceMap`
 // on the collision group of a placed item.
 void World::set_trigger_collidable(int64_t key, bool on) {
-    if (!collision.has_group(key)) return;
+    TL_LOG_DEBUG("collidable: key %016llx %s, group %d", static_cast<unsigned long long>(key),
+                 on ? "on" : "off", collision.has_group(key) ? 1 : 0);
+    // The flag is the unit's, kept with or without faces to turn off.
+    if (!collision.has_group(key)) {
+        if (on) trigger_not_collidable.erase(key);
+        else trigger_not_collidable.insert(key);
+        return;
+    }
     if (on) {
         trigger_not_collidable.erase(key);
         collision.set_group_enabled(key, true);

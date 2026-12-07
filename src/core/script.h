@@ -213,6 +213,8 @@ public:
     /// The constructor's 0: for tests, and for a verification run's
     /// `reset_script`, which must leave the game as it found it.
     static void reset_client_paused();
+    /// PORT: a diagnostic trace of every unit trigger's state set, process-wide; null for none.
+    static void set_trigger_trace(const RandomTrace* trace);
     /// `media/graphs/stats`, for `CCharacter::setLevel`.
     void set_stat_graphs(const StatBook* graphs) { graphs_ = graphs; }
     /// `CGameClient +0x38ec`, which `CDifficultyMenu::onClick`
@@ -735,6 +737,8 @@ public:
     /// `CTriggerUnit::applySaveState`:
     /// `setTriggerState(saved, 0, 1, 0)`, the loop flag per `No Loop`, notify cleared.
     void restore_unit_trigger(int64_t id, int32_t state, std::vector<ScriptEvent>& out);
+    /// `CItem::applySaveState`: `setPosition(+0x84)`, the record's own position.
+    void restore_unit_position(int64_t id, const Vec3& local, std::vector<ScriptEvent>& out);
 
     /// Record every delivered wire, in the original's trace line format. Off by default.
     // PORT: the logic trace (`--logic-trace`).

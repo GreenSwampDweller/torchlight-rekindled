@@ -418,10 +418,15 @@ int World::populate_units(const std::string& spawn_class, uint32_t wanted, int l
             // `addItem`, on the ground (`CItem::snapToGround`).
             const ogre::Vector3 ground = snap_item_to_ground(ogre::Vector3(at.x, at.y, at.z));
             const auto scale = made_scales.find(made.handle);
+            const size_t queued = door_trigger_nodes.size();
             if (!place_populated_trigger(unit, ground, turn, next_spawned_id(),
                                          scale != made_scales.end() ? scale->second : 1.0f)) {
                 return false;
             }
+            // `addItem` makes it active at once (`setActiveInLevel(true)` and its
+            // `addToAvoidanceMap`): the next section's clearance test meets it.
+            collision.build();
+            register_door_avoidance(queued);
             ++triggers;
             ++counts[unit];
             return true;
@@ -445,7 +450,6 @@ int World::populate_units(const std::string& spawn_class, uint32_t wanted, int l
         made_items.erase(made.handle);
     };
 
-    const size_t queued_before = door_trigger_nodes.size();  // the rooms', not this phase's
     const int placed =
         tl::core::populate_phase(population_sections, sections, g_rand, spawn_class, wanted,
                                  phase.champion, phase.markers, phase.empty_counts, world);
@@ -453,13 +457,8 @@ int World::populate_units(const std::string& spawn_class, uint32_t wanted, int l
         quest_boss_markers[i].taken = markers[i].taken;
 
     const std::string summary = count_summary(counts);
-    if (triggers > 0) {
-        // The chests' own collision, into the soup and onto the map grid
-        // (`addToAvoidanceMap`), and the routes around them.
-        collision.build();
-        register_door_avoidance(queued_before);
-        if (passability.ready()) nav.build(passability);
-    }
+    // The chests' routes around them; each marked the map as it was added.
+    if (triggers > 0 && passability.ready()) nav.build(passability);
     if (phase.props) {
         TL_LOG_INFO(
             "  props: %d of %u placed from '%s' over %zu section(s) (%d breakable(s), "

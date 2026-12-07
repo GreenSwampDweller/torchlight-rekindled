@@ -1566,6 +1566,9 @@ public:
         /// The id a `Unit Spawner` knows it by, or 0 for an item no spawner released.
         int64_t unit_id = 0;
 
+        /// The name a restore's record gave it (`+0x1b0`), stored in place of its own; empty otherwise.
+        std::string saved_name;
+
         /// A `CItemGold`, not a `CEquipment`: amount, turn and size (`pile`), its growing in
         /// (`+0x234`, from 0.35) and `GOLD_SPARKLE`.
         bool is_gold = false;
@@ -1716,6 +1719,10 @@ public:
     std::map<int64_t, SpawnerUnit> spawner_units;
     /// The characters the last `restore_level_state` made, by node: newer than all the load made.
     std::set<int64_t> restore_made_units;
+    /// A layout `Unit Trigger`'s name (`+0x1b0`) as the restore's record gave it, by instance key.
+    std::map<int64_t, std::string> restored_trigger_names;
+    /// Each saved item's name before `name_saved_units` turned it into its unit's, in the state's order.
+    std::vector<std::string> saved_item_names;
     /// The level template's `ACTIVERANGEMOD` and unit active range (see apply_environment()).
     float level_active_range_mod = 0.0f;
     /// Where place_mesh() registers what a scripted nested layout places; null: the level's map.

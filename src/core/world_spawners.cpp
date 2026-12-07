@@ -371,12 +371,34 @@ void World::settle_loaded_level() {
     // The player already stands at the level's start.
     tl::core::Vec3 at{player.position().x, player.position().y, player.position().z};
     if (have_player_start) at = {player_start.x, player_start.y, player_start.z};
-    for (MachineView& view : machines()) {
+    const auto settle = [&](tl::core::LevelScript& machine_script, NodeMap& nodes) {
         std::vector<tl::core::ScriptEvent> events;
-        view.script->update_layouts(kLoadStep, at, quest_log.state(), events);
-        if (!events.empty() && view.nodes != nullptr) apply_script_events(events, *view.nodes);
+        machine_script.update_layouts(kLoadStep, at, quest_log.state(), events);
+        if (!events.empty()) apply_script_events(events, nodes);
+    };
+    settle(script, scripted_nodes);
+    for (NestedScript& machine : nested_scripts) {
+        if (machine.retired) continue;
+        const bool steps = linked_machine_steps(machine);
+        TL_LOG_DEBUG("load step: '%s' (link %lld) %s, running %d", machine.owner_name.c_str(),
+                     static_cast<long long>(machine.owner), steps ? "stepped" : "held",
+                     machine.running ? 1 : 0);
+        if (steps) settle(machine.script, machine.nodes);
     }
     step_spawners(kLoadStep);
+}
+
+// `CLayout::update`: the layout's scene (`CEditorScene::update`) is stepped only
+// while it is activated (`+0x6d`) and enabled (vtable +0x20) - a link authored `ENABLED:false` holds
+// its timelines still until something enables it.
+bool World::linked_machine_steps(const NestedScript& machine) const {
+    if (!machine.running) return false;
+    if (machine.owner_nodes == nullptr || machine.owner_nodes == &scripted_nodes)
+        return script.node_enabled(machine.owner);
+    for (const NestedScript& parent : nested_scripts) {
+        if (&parent.nodes == machine.owner_nodes) return parent.script.node_enabled(machine.owner);
+    }
+    return true;
 }
 
 void World::spawned_item_state(int64_t id, int state) {

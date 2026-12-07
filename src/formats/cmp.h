@@ -172,6 +172,11 @@ constexpr size_t kRight = layout_schema::must(layout_schema::field("Layout Link"
 constexpr size_t kUp = layout_schema::must(layout_schema::field("Layout Link", "UP"));
 }  // namespace linked
 
+/// "Layout Link" alone: its own properties after the shared prefix.
+namespace layout_link {
+constexpr size_t kEnabled = layout_schema::must(layout_schema::field("Layout Link", "ENABLED"));
+}  // namespace layout_link
+
 /// "Layout Link Particle". `START ON LOAD` defaults to true (`CLayout`'s constructor).
 namespace particle_link {
 constexpr size_t kEnabled =

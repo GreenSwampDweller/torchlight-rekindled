@@ -1369,6 +1369,8 @@ public:
     void step_spawners(float delta);
     /// The end of `CGameClient::loadLevel`: `CLevel::updateLayouts(0.001)` on the new level.
     void settle_loaded_level();
+    /// `CLayout::update`'s gate: a linked machine steps only activated and with its link enabled.
+    bool linked_machine_steps(const NestedScript& machine) const;
     /// `CUnitSpawner::unitStateChange` for a released item:
     /// 3 when picked up.
     void spawned_item_state(int64_t id, int state);

@@ -145,8 +145,8 @@ void Renderer::Impl::step_linked_machine(NestedScript& machine, float delta, flo
     machine.script.set_player_defense(player_defense, player.body().radius);
     machine.script.set_player_effects(player_total());
     machine.script.set_player_hp(player_health.current, player_health.max);
-    if (!machine.running) {
-        // Its wires wait for a `Play`, but a character it placed is one of
+    if (!linked_machine_steps(machine)) {
+        // Its wires wait for a `Play` (or its link's enabling), but a character it placed is one of
         // the level's (`CLevel::updateCharacters`
         // walks them all).
         if (machine.script.has_characters()) {

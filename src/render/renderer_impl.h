@@ -2586,6 +2586,8 @@ struct Renderer::Impl : tl::core::World {
     /// address.
     void apply_script_events(const std::vector<tl::core::ScriptEvent>& events,
                              NodeMap& nodes) override;
+    /// A plain `Layout Link` switched on: its linked layout started, if it never ran.
+    void start_enabled_link_layout(const tl::core::ScriptEvent& event, NodeMap& nodes);
 
     /// One frame of the level script, from wherever the character is.
     void step_script(float delta);

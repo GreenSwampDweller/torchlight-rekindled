@@ -183,6 +183,19 @@ void LevelScript::add_built(Object&& o, const tl::formats::CmpNode& node) {
     objects_.push_back(std::move(o));
 }
 
+namespace {
+// A camera shake keeps its node; a link its authored `ENABLED` (`CLayoutDescriptor`), which
+// `CLayout::update` holds its scene to.
+template <class Node>
+void read_source_and_link(Node& o, const tl::formats::CmpNode& node) {
+    if (node.type == tl::formats::cmp_type::kCameraShake) o.source = &node;
+    if (node.type == tl::formats::cmp_type::kLayoutLink)
+        o.enabled = bool_at(node, tl::formats::cmp_field::layout_link::kEnabled, true);
+    if (node.type == tl::formats::cmp_type::kParticleLink)
+        o.enabled = bool_at(node, tl::formats::cmp_field::particle_link::kEnabled, true);
+}
+}  // namespace
+
 void LevelScript::build(const tl::formats::CmpScene& scene, const std::set<int64_t>& gated) {
     objects_.clear();
     unit_trigger_objects_ = 0;
@@ -238,7 +251,7 @@ void LevelScript::build(const tl::formats::CmpScene& scene, const std::set<int64
         o.name = node.name;
         o.parent = node.parent_id;
         if (node.has_position()) o.position = to_vec3(node.position());
-        if (node.type == type::kCameraShake) o.source = &node;
+        read_source_and_link(o, node);
 
         switch (node.type) {
             case type::kPlayerSphereTrigger: {
@@ -1082,8 +1095,22 @@ bool LevelScript::trigger_unit(Object& o, bool by_player, std::vector<ScriptEven
 // `CTriggerUnit::setTriggerState(ETRIGGER_STATES, bool, bool, bool)`.
 // The model's animation, the state layouts
 // and the state's sound are the renderer's, from the event.
+namespace {
+const RandomTrace* g_trigger_trace = nullptr;
+}  // namespace
+
+// PORT: the diagnostic trace of trigger state sets.
+void LevelScript::set_trigger_trace(const RandomTrace* trace) { g_trigger_trace = trace; }
+
 void LevelScript::set_trigger_state(Object& o, int32_t state, bool notify, bool force, bool animate,
                                     std::vector<ScriptEvent>& out, const ScriptEvent* fired) {
+    if (g_trigger_trace != nullptr) {
+        char line[96];
+        std::snprintf(line, sizeof(line), "T %lld state %d from %d force %d notify %d",
+                      static_cast<long long>(o.id), state, o.trigger_state, force ? 1 : 0,
+                      notify ? 1 : 0);
+        g_trigger_trace->write(g_trigger_trace->user, line);
+    }
     // Unforced, a prop already in that state is left alone - unless it is in
     // its last, which is gone through again.
     if (!force && o.trigger_state != o.trigger_last && o.trigger_state == state) return;
@@ -1140,6 +1167,27 @@ void LevelScript::update_unit_trigger(int64_t id, QuestState& quests,
     }
     o = find(id);
     if (o != nullptr) o->trigger_notify = false;
+}
+
+// `CItem::applySaveState` on a found layout item: the record's position, its own
+// beside its parent (`getPosition(false)`, as stored) - after the logic states, so it overrides what
+// a restored timeline set.
+void LevelScript::restore_unit_position(int64_t id, const Vec3& local,
+                                        std::vector<ScriptEvent>& out) {
+    Object* o = find(id);
+    if (o == nullptr || o->type != type::kUnitTrigger) return;
+    const Vec3 at = position_from_own(*o, local);
+    o->local_position = local;
+    if (character(id) == nullptr) o->position = at;
+    const Vec3 own = own_position(*o);
+    TL_LOG_DEBUG("restore: unit %lld put at its record, own (%a, %a, %a)",
+                 static_cast<long long>(id), static_cast<double>(own.x), static_cast<double>(own.y),
+                 static_cast<double>(own.z));
+    ScriptEvent e;
+    e.action = ScriptAction::MoveNode;
+    e.node_id = id;
+    e.position = at;
+    out.push_back(e);
 }
 
 // PORT: a `Unit Trigger`'s remembered state put back.
@@ -1283,6 +1331,7 @@ void LevelScript::input(int64_t to, uint32_t in, QuestState& quests,
         e.node_id = o.id;
         e.name = o.name;
         e.on = on;
+        e.plain_link = o.type == type::kLayoutLink;
         out.push_back(e);
     };
 
@@ -1460,14 +1509,10 @@ void LevelScript::input(int64_t to, uint32_t in, QuestState& quests,
         case type::kLayoutLink:
         case type::kParticleLink:
             switch (in) {
-                case kEnable:
-                    emit_enabled(true);
-                    out.back().plain_link = o.type == type::kLayoutLink;
-                    return;
+                case kEnable: emit_enabled(true); return;
                 case kDisable: emit_enabled(false); return;
                 case kEnableAndShow:
                     emit_enabled(true);
-                    out.back().plain_link = o.type == type::kLayoutLink;
                     emit_visible(true);
                     return;
                 case kDisableAndHide:
@@ -2727,14 +2772,22 @@ void LevelScript::init_on_load() {
     }
 }
 
-// PORT: every timeline the layout controls stopped (`timeline_stop_to`, which holds the rule).
+// state 1 on each timeline the layout controls: a backwards one stopped to its end
+// while its time is under 1 (seconds, not its duration), a forwards one to its beginning while its
+// time is above 0 - so one still at its load's -0.01 is left as it is.
 void LevelScript::stop_layout_timelines(QuestState& quests, std::vector<ScriptEvent>& out) {
     std::vector<int64_t> driven;
     for (const Object& o : objects_) {
-        if (o.timeline != nullptr && o.tl_layout_control && o.tl_playing) driven.push_back(o.id);
+        if (o.timeline != nullptr && o.tl_layout_control) driven.push_back(o.id);
     }
     for (int64_t id : driven) {
-        if (Object* o = find(id)) timeline_stop_to(*o, false, quests, out);
+        Object* o = find(id);
+        if (o == nullptr) continue;
+        if (o->tl_backwards) {
+            if (o->tl_time < 1.0f) timeline_stop_to(*o, true, quests, out);
+        } else if (0.0f < o->tl_time) {
+            timeline_stop_to(*o, false, quests, out);
+        }
     }
 }
 

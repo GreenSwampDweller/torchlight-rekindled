@@ -1532,6 +1532,25 @@ void Renderer::Impl::update_dialog_tags(const std::string& unit, const std::stri
     apply_machine_events(machine, events);
 }
 
+// INVENTED: a plain `Layout Link` authored disabled and switched on by the script starts its
+// layout (`CLayout::start`, its `LAYOUT CONTROL` timelines from the beginning) if they have
+// never run. The port stops a plain link's timelines on load and steps a disabled link's
+// layout like any other, so without this a layout meant to come alive when enabled never does.
+void Renderer::Impl::start_enabled_link_layout(const tl::core::ScriptEvent& event, NodeMap& nodes) {
+    const size_t machines = nested_scripts.size();
+    for (size_t i = 0; i < machines; ++i) {
+        NestedScript& machine = nested_scripts[i];
+        if (machine.owner != event.node_id || machine.owner_nodes != &nodes) continue;
+        if (machine.particle || !machine.script.layout_timelines_unstarted()) continue;
+        std::vector<tl::core::ScriptEvent> inner;
+        machine.running = true;
+        machine.script.play_layout_timelines(quest_log.state(), inner, /*backwards=*/false,
+                                             /*restart=*/true);
+        if (!inner.empty()) apply_script_events(inner, machine.nodes);
+        TL_LOG_INFO("script: enabling '%s' starts its linked layout", event.name.c_str());
+    }
+}
+
 void Renderer::Impl::apply_script_events(const std::vector<tl::core::ScriptEvent>& events,
                                          NodeMap& nodes) {
     using tl::core::ScriptAction;
@@ -1571,30 +1590,7 @@ void Renderer::Impl::apply_script_events(const std::vector<tl::core::ScriptEvent
                 // and the town's cutscene opens the way to the mine by
                 // switching two of them off.
                 apply_path_blocker(event.node_id, event.on, &nodes, /*live=*/true);
-                // INVENTED: a plain `Layout Link` authored disabled and switched on by the
-                // script starts its layout (`CLayout::start`, its `LAYOUT CONTROL` timelines
-                // from the beginning) if they have never run. The port stops a plain link's
-                // timelines on load and steps a disabled link's layout like any other, so
-                // without this a layout meant to come alive when enabled never does: the
-                // crypt lever puzzle's last bridge (`EXTEND_BRIDGE_01`) kept the path
-                // blocker its `ResetProperties` timeline lifts, and could not be crossed.
-                if (event.on && event.plain_link) {
-                    const size_t machines = nested_scripts.size();
-                    for (size_t i = 0; i < machines; ++i) {
-                        NestedScript& machine = nested_scripts[i];
-                        if (machine.owner != event.node_id || machine.owner_nodes != &nodes)
-                            continue;
-                        if (machine.particle || !machine.script.layout_timelines_unstarted())
-                            continue;
-                        std::vector<tl::core::ScriptEvent> inner;
-                        machine.running = true;
-                        machine.script.play_layout_timelines(quest_log.state(), inner,
-                                                             /*backwards=*/false, /*restart=*/true);
-                        if (!inner.empty()) apply_script_events(inner, machine.nodes);
-                        TL_LOG_INFO("script: enabling '%s' starts its linked layout",
-                                    event.name.c_str());
-                    }
-                }
+                if (event.on && event.plain_link) start_enabled_link_layout(event, nodes);
                 // Otherwise enabling is the script object's own state (a trigger stops
                 // testing, a timer counting), not the scene's.
                 break;
@@ -2376,9 +2372,8 @@ void Renderer::Impl::apply_script_events(const std::vector<tl::core::ScriptEvent
             // `CBaseUnit::addToAvoidanceMap`
             // or `removeFromAvoidanceMap`.
             case ScriptAction::TriggerCollidable: {
-                const int64_t key = instance_key(event.node_id, nodes);
-                if (!collision.has_group(key)) break;
-                set_trigger_collidable(key, event.on);
+                // The flag is the unit's, with or without faces to turn off.
+                set_trigger_collidable(instance_key(event.node_id, nodes), event.on);
                 TL_LOG_INFO("script: unit trigger '%s' is %s", event.name.c_str(),
                             event.on ? "collidable" : "not collidable");
                 break;

@@ -433,19 +433,23 @@ std::optional<TimelineValue> timeline_linear(const tl::formats::CmpTimelineKey& 
 
     // A timeline defaulting to Quaternion normalises a direction as it blends.
     // (`CTimelineProperty::DoQuaternion` is empty; this is all there is.)
-    if (rounding == TimelineInterpolation::Quaternion && type == TimelineValueType::Vector3 &&
-        count >= 3) {
-        float x = out.as_float(0), y = out.as_float(1), z = out.as_float(2);
-        const float length = std::sqrt(x * x + y * y + z * z);
-        if (1e-08f < length) {
+    // A narrower value is read with its missing components standing in for the first, and written
+    // back the same way: a missing slot's result lands on the first.
+    if (rounding == TimelineInterpolation::Quaternion && type == TimelineValueType::Vector3) {
+        const size_t iy = count > 1 ? 1 : 0;
+        const size_t iz = count > 2 ? 2 : 0;
+        float x = out.as_float(0), y = out.as_float(iy), z = out.as_float(iz);
+        // `Ogre::Vector3::normalise`: y*y first, x and z fused in, against a double.
+        const float length = std::sqrt(std::fma(z, z, std::fma(x, x, y * y)));
+        if (1e-08 < static_cast<double>(length)) {
             const float inverse = 1.0f / length;
             y *= inverse;
             x *= inverse;
             z *= inverse;
         }
         out.words[0] = float_as_word(x);
-        out.words[1] = float_as_word(y);
-        out.words[2] = float_as_word(z);
+        out.words[iy] = float_as_word(y);
+        out.words[iz] = float_as_word(z);
     }
     return out;
 }

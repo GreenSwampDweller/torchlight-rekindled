@@ -2308,6 +2308,75 @@ void World::place_layout_item(const tl::formats::CmpNode& node, const ogre::Vect
     drop_item(made, 1, at);
 }
 
+namespace {
+
+// The first Property Node of `wanted_type` in one layout of a room, placed through its link.
+// `link_at`: the chunk's origin plus the link's own position.
+bool find_marker_in(const tl::formats::CmpScene& sub, const ogre::Vector3& link_at,
+                    const ogre::Quaternion& link_turn, const std::string& wanted_type,
+                    ogre::Vector3& world_position, float& radius, ChunkMarkerExtra* extra) {
+    namespace node_field = tl::formats::cmp_field::property_node;
+    // A node's forward as the level reads it: the z axis of its world
+    // orientation, flattened and normalised (`CLevel::loadRoomLayout`
+    // ahead of its `Property Node` switch).
+    const auto flat_forward = [&link_turn](const ogre::Quaternion& own) {
+        ogre::Vector3 forward = (link_turn * own) * ogre::Vector3::UNIT_Z;
+        forward.y = 0.0f;
+        const float length = forward.length();
+        if (1e-08f < length) forward /= length;
+        return forward;
+    };
+
+    // Each match overwrites the last, as the console's switch does: the last one wins.
+    bool found = false;
+    for (const tl::formats::CmpNode& inner : sub.nodes) {
+        if (inner.type != tl::formats::cmp_type::kMarker) continue;
+        const tl::formats::CmpField* type_field = inner.field(node_field::kType);
+        // A node without `TYPE` keeps the constructor's 1, `Player Start`
+        // (`CPropertyNode::CPropertyNode`).
+        const std::string type =
+            type_field != nullptr ? lowered(type_field->as_text()) : std::string("player start");
+        if (type != wanted_type) continue;
+
+        const ogre::Vector3 inner_local =
+            inner.has_position()
+                ? ogre::Vector3(inner.position().x, inner.position().y, inner.position().z)
+                : ogre::Vector3::ZERO;
+        world_position = link_at + link_turn * inner_local;
+        const tl::formats::CmpField* radius_field = inner.field(node_field::kRadius);
+        radius = (radius_field != nullptr && radius_field->count() > 0) ? radius_field->as_float()
+                                                                        : 3.0f;
+        if (extra != nullptr) {
+            extra->forward = flat_forward(node_orientation(inner));
+            // The Warper the same layout holds: where placePlayerAtWarpToDungeonFloor
+            // stands a player who came through its
+            // twin, turned its getForwardAbsolute().
+            for (const tl::formats::CmpNode& warper : sub.nodes) {
+                if (warper.type != tl::formats::cmp_type::kWarper) continue;
+                const ogre::Vector3 warper_local =
+                    warper.has_position() ? ogre::Vector3(warper.position().x, warper.position().y,
+                                                          warper.position().z)
+                                          : ogre::Vector3::ZERO;
+                extra->has_warper = true;
+                extra->warper_position = link_at + link_turn * warper_local;
+                ogre::Vector3 own_forward = ogre::Vector3::UNIT_Z;
+                if (const tl::formats::CmpField* f =
+                        warper.field(tl::formats::cmp_field::warper::kForward)) {
+                    if (f->count() == 3) {
+                        own_forward = {f->as_float(0), f->as_float(1), f->as_float(2)};
+                    }
+                }
+                extra->warper_forward = link_turn * own_forward;
+                break;
+            }
+        }
+        found = true;
+    }
+    return found;
+}
+
+}  // namespace
+
 /// Find the authored marker inside a placed exit chunk, if it has one: the chunk links
 /// a shared prop (EXIT_NODE.LAYOUT or a `_PORTAL_NODE` one) holding a Property Node, a
 /// Warper, a Unit Trigger and a Logic Group wiring Triggered to Activate Warper. Only the
@@ -2319,7 +2388,14 @@ bool World::find_chunk_marker(const std::string& chunk_cmp_path, const ogre::Vec
     if (parsed == nullptr || !parsed->ok) return false;
     const tl::formats::CmpScene& scene = *parsed;
 
-    namespace node_field = tl::formats::cmp_field::property_node;
+    // `CLevel::loadRoomLayout` walks every Property Node of the loaded room:
+    // its linked layouts' and the room layout's own.
+    const auto search = [&](const tl::formats::CmpScene& sub, const ogre::Vector3& link_local,
+                            const ogre::Quaternion& link_turn) {
+        return find_marker_in(sub, chunk_origin + link_local, link_turn, wanted_type,
+                              world_position, radius, extra);
+    };
+    bool found = false;
     for (const tl::formats::CmpNode& link : scene.nodes) {
         if (link.type != tl::formats::cmp_type::kLayoutLink) continue;
         const std::string reference = link.reference(".layout");
@@ -2331,67 +2407,13 @@ bool World::find_chunk_marker(const std::string& chunk_cmp_path, const ogre::Vec
         if (sub_path.empty()) continue;
         const tl::formats::CmpScene* const parsed_sub = layout_file(sub_path);
         if (parsed_sub == nullptr || !parsed_sub->ok) continue;
-        const tl::formats::CmpScene& sub = *parsed_sub;
-
         const ogre::Vector3 link_local =
             link.has_position()
                 ? ogre::Vector3(link.position().x, link.position().y, link.position().z)
                 : ogre::Vector3::ZERO;
-        const ogre::Quaternion link_turn = node_orientation(link);
-        // A node's forward as the level reads it: the z axis of its world
-        // orientation, flattened and normalised (`CLevel::loadRoomLayout`
-        // ahead of its `Property Node` switch).
-        const auto flat_forward = [&link_turn](const ogre::Quaternion& own) {
-            ogre::Vector3 forward = (link_turn * own) * ogre::Vector3::UNIT_Z;
-            forward.y = 0.0f;
-            const float length = forward.length();
-            if (1e-08f < length) forward /= length;
-            return forward;
-        };
-
-        for (const tl::formats::CmpNode& inner : sub.nodes) {
-            if (inner.type != tl::formats::cmp_type::kMarker) continue;
-            const tl::formats::CmpField* type_field = inner.field(node_field::kType);
-            if (type_field == nullptr || lowered(type_field->as_text()) != wanted_type) continue;
-
-            const ogre::Vector3 inner_local =
-                inner.has_position()
-                    ? ogre::Vector3(inner.position().x, inner.position().y, inner.position().z)
-                    : ogre::Vector3::ZERO;
-            world_position = chunk_origin + link_local + link_turn * inner_local;
-            const tl::formats::CmpField* radius_field = inner.field(node_field::kRadius);
-            radius = (radius_field != nullptr && radius_field->count() > 0)
-                         ? radius_field->as_float()
-                         : 3.0f;
-            if (extra != nullptr) {
-                extra->forward = flat_forward(node_orientation(inner));
-                // The Warper the same layout holds: where placePlayerAtWarpToDungeonFloor
-                // stands a player who came through its
-                // twin, turned its getForwardAbsolute().
-                for (const tl::formats::CmpNode& warper : sub.nodes) {
-                    if (warper.type != tl::formats::cmp_type::kWarper) continue;
-                    const ogre::Vector3 warper_local =
-                        warper.has_position()
-                            ? ogre::Vector3(warper.position().x, warper.position().y,
-                                            warper.position().z)
-                            : ogre::Vector3::ZERO;
-                    extra->has_warper = true;
-                    extra->warper_position = chunk_origin + link_local + link_turn * warper_local;
-                    ogre::Vector3 own_forward = ogre::Vector3::UNIT_Z;
-                    if (const tl::formats::CmpField* f =
-                            warper.field(tl::formats::cmp_field::warper::kForward)) {
-                        if (f->count() == 3) {
-                            own_forward = {f->as_float(0), f->as_float(1), f->as_float(2)};
-                        }
-                    }
-                    extra->warper_forward = link_turn * own_forward;
-                    break;
-                }
-            }
-            return true;
-        }
+        found = search(*parsed_sub, link_local, node_orientation(link)) || found;
     }
-    return false;
+    return search(scene, ogre::Vector3::ZERO, ogre::Quaternion::IDENTITY) || found;
 }
 
 // `CGameClient::performWarp` stands the player at the start, and

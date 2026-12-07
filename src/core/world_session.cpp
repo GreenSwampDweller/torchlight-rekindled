@@ -217,6 +217,7 @@ void World::store_dropped_items(
         held.item = dropped.item;
         held.count = dropped.count;
         tl::formats::ItemSaveState item = item_save_state(held, -1);
+        if (!dropped.saved_name.empty()) item.name = dropped.saved_name;
         item.from_layout = 0;
         const ogre::Vector3 at = view_position(dropped.node);
         item.position = {at.x, at.y, at.z};
@@ -322,6 +323,10 @@ void World::store_layout_item(
     // is the layout's owner: the link for a linked layout, whatever group holds it there,
     // and the room's own object (a run id) for the room's file.
     item.name = prop.found && !prop.display_name.empty() ? prop.display_name : n.unit;
+    if (const auto named =
+            restored_trigger_names.find(instance_key(n.node, view.scene, view.hierarchy));
+        named != restored_trigger_names.end())
+        item.name = named->second;
     item.unit_guid = unit_guid_of(n.unit);
     // A trigger whose unit names nothing (the vault's "Temp Lever", no MODEL) made no item.
     if (item.unit_guid == -1) return;
@@ -352,6 +357,10 @@ void World::store_layout_item(
     // the unit's `+0x18d`.
     item.collideable =
         (!prop.found || prop.collideable) && trigger_not_collidable.count(key) == 0 ? 1 : 0;
+    TL_LOG_DEBUG("store: layout item %lld scene %u hierarchy %016llx key %016llx collide %d",
+                 static_cast<long long>(n.node), static_cast<unsigned>(view.scene),
+                 static_cast<unsigned long long>(view.hierarchy),
+                 static_cast<unsigned long long>(key), item.collideable);
     // One `populate` made (`place_populated_trigger`) is not the
     // layout's: it goes down as created, with its turn, and is made
     // again when the level is put back.
@@ -796,8 +805,14 @@ void World::store_level_state() {
 
 // `createUnit` makes a unit by its GUID (an item's +0x90, a character's +0x18); the name a record
 // keeps is the one shown. This engine makes a unit by its `NAME`, so the GUID is turned into one.
+// A layout trigger is not made but found (`getItemByOriginalGuid`): it keeps the shown name, which
+// `applySaveState` puts in `+0x1b0`.
 void World::name_saved_units(tl::formats::LevelSaveState& state) {
+    saved_item_names.clear();
+    for (const tl::formats::ItemSaveState& item : state.items)
+        saved_item_names.push_back(item.name);
     for (tl::formats::ItemSaveState& item : state.items) {
+        if (item.from_layout != 0) continue;
         const std::string unit = unit_of_guid(item.unit_guid);
         if (!unit.empty()) item.name = unit;
     }
@@ -1081,24 +1096,33 @@ void World::restore_layout_items(std::vector<MachineView>& views, RestorePass& p
     // +0x5e, so a wall a `Not Collidable` took out stays out.
     for (const tl::formats::ItemSaveState& item : pass.state->items) {
         if (item.from_layout == 0 || item.collideable != 0) continue;
-        // The handler skips a copy with no collision group (instance_key()).
         const auto [view, id] = layout_item(item);
         if (view == nullptr) continue;
-        tl::core::ScriptEvent e;
-        e.action = tl::core::ScriptAction::TriggerCollidable;
-        e.node_id = id;
-        e.name = item.name;
-        e.on = false;
-        std::vector<tl::core::ScriptEvent> events{e};
-        apply_script_events(events, *view->nodes);
+        TL_LOG_DEBUG("restore: not collidable %lld scene %u hierarchy %016llx (record %016llx)",
+                     static_cast<long long>(id), static_cast<unsigned>(view->scene),
+                     static_cast<unsigned long long>(view->hierarchy),
+                     static_cast<unsigned long long>(item.hierarchy));
+        set_trigger_collidable(instance_key(id, view->scene, view->hierarchy), false);
     }
     for (const tl::formats::ItemSaveState& item : pass.state->items) {
         if (item.from_layout == 0) continue;
         const auto [view, id] = layout_item(item);
+        TL_LOG_DEBUG(
+            "restore: layout item %lld room %d hierarchy %016llx %s, record at (%a, %a, %a)",
+            static_cast<long long>(item.object_id), item.room,
+            static_cast<unsigned long long>(item.hierarchy),
+            view != nullptr ? "found" : "not found", static_cast<double>(item.position.x),
+            static_cast<double>(item.position.y), static_cast<double>(item.position.z));
         if (view == nullptr) continue;
+        // `CItem::applySaveState` puts the record's name in `+0x1b0`, whatever
+        // it is: a quest's name for a glyph outlives the restore.
+        restored_trigger_names[instance_key(id, view->scene, view->hierarchy)] = item.name;
         // `applySaveState`'s forced `setTriggerState`, whose event puts the prop in the state
         // (see the `TriggerState` handler's DIVERGENCE).
         std::vector<tl::core::ScriptEvent> events;
+        // `CTriggerUnit::applySaveState` calls `CItem::applySaveState` first.
+        view->script->restore_unit_position(id, {item.position.x, item.position.y, item.position.z},
+                                            events);
         view->script->restore_unit_trigger(id, item.value - pass.stored_offset, events);
         apply_script_events(events, *view->nodes);
         tl::core::LevelScript::UnitTriggerView after;
@@ -1214,13 +1238,17 @@ void World::restore_ground_item(const tl::formats::ItemSaveState& item, RestoreP
                       saved_orientation(item.orientation), quest_tag_of_item(copy));
     if (dropped_items.size() <= before) return;
     dropped_items.back().made = pass.turn(item);
-    // `CItem::applySaveState` after `addItem`'s snap: `setPosition(+0x84)`,
-    // then the record's +0x8d through vtable +0x1c, whose `snapToGround` draws again from the
-    // record's spot (rs13's ray log: two rays per restored item, both at the saved point).
-    if (item.enabled != 0 && dropped_items.back().node != nullptr) {
-        const ogre::Vector3 again =
-            snap_item_to_ground(ogre::Vector3(item.position.x, item.position.y, item.position.z));
-        view_set_position(dropped_items.back().node, again);
+    // `CItem::applySaveState` after `addItem`'s snap: `setPosition(+0x84)`, so it
+    // stands where it was stored; vtable +0x1c only stores the enabled byte.
+    if (dropped_items.back().node != nullptr) {
+        ogre::Vector3 at(item.position.x, item.position.y, item.position.z);
+        // Then `CItem::snapToGround` for a takeable whose
+        // record keeps `m_bSnapToGroundOnReload` (`+0x19e`).
+        load_unit_types();
+        if (item.snaps_to_ground != 0 &&
+            unit_types.isa(unit_types.id_of(copy.unittype), tl::core::unit_type::kTakeable))
+            at = snap_item_to_ground(at);
+        view_set_position(dropped_items.back().node, at);
     }
     if (item.spawner_id != -1) {
         const int64_t id = next_spawned_id();
@@ -1244,6 +1272,7 @@ void World::restore_level_state() {
     TL_LOG_INFO("  no-spawn: %zu region(s)", no_spawn_regions.size());
     level_restored = false;
     restore_made_units.clear();
+    restored_trigger_names.clear();
     tl::core::TravelRecord* travel = config.travel;
     if (travel == nullptr || level_dungeon.empty()) return;
     const tl::formats::LevelSaveState* found =
@@ -1295,8 +1324,19 @@ void World::restore_level_state() {
     restore_map_portals(state);
     pass.stored_offset = stored_trigger_offset(state);
     restore_layout_items(views, pass);
-    for (const tl::formats::ItemSaveState& item : state.items) {
-        if (item.from_layout == 0) restore_ground_item(item, pass);
+    for (size_t i = 0; i < state.items.size(); ++i) {
+        const tl::formats::ItemSaveState& item = state.items[i];
+        if (item.from_layout != 0) continue;
+        const size_t dropped_before = dropped_items.size();
+        restore_ground_item(item, pass);
+        // `CItem::applySaveState` puts the record's name in `+0x1b0`, made or found.
+        if (dropped_items.size() > dropped_before && i < saved_item_names.size() &&
+            !dropped_items.back().is_gold) {
+            dropped_items.back().saved_name = saved_item_names[i];
+            TL_LOG_DEBUG("restore: ground item '%s' named '%s' from its record, at y %a",
+                         item.name.c_str(), saved_item_names[i].c_str(),
+                         static_cast<double>(item.position.y));
+        }
     }
     items_made = std::max(items_made, pass.base + state.items.size());
 
