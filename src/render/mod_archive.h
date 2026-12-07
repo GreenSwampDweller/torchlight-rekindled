@@ -13,7 +13,7 @@ void install_mod_archive_reader();
 /// its entries by their path under the folder the zip wraps the mod in, if any; `exists` is
 /// exact for a path, as a folder's is (OGRE's own `Zip` answers by basename alone, and then
 /// opens a same-named file of another folder, or none); entries are read on demand, the zip
-/// itself never held in memory. Registered by register_mod_zip_archive(), once a root exists.
+/// itself never held in memory. Registered by register_mod_zip_archive(), with each root's own.
 extern const char* const kModZipArchiveType;
 void register_mod_zip_archive();
 

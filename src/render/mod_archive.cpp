@@ -259,11 +259,11 @@ void install_mod_archive_reader() {
     tl::core::set_mod_archive_reader(reader);
 }
 
+// At every mount, not once: `Renderer::restart` (New Game, a level change) builds a new Root
+// and with it an `ArchiveManager` that has never heard of this type. Adding it again to the same
+// manager changes nothing (the factory map's `emplace`).
 void register_mod_zip_archive() {
     static ModZipArchiveFactory factory;
-    static bool registered = false;
-    if (registered) return;
-    registered = true;
     Ogre::ArchiveManager::getSingleton().addArchiveFactory(&factory);
 }
 
