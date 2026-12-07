@@ -119,6 +119,23 @@ TL_TEST(aim_at_target_is_on_by_default_and_written) {
     TL_CHECK(parse_run_config("debug=1\n", RunConfig{}).aim_at_target);
 }
 
+TL_TEST(the_pad_switches_are_off_by_default_and_written) {
+    TL_CHECK(!RunConfig{}.dpad_skill_sets);
+    TL_CHECK(!RunConfig{}.bumper_next_potion);
+    RunConfig on;
+    on.dpad_skill_sets = true;
+    on.bumper_next_potion = true;
+    const std::string text = run_config_text(on);
+    TL_CHECK(text.find("dpad_skill_sets=1") != std::string::npos);
+    TL_CHECK(text.find("bumper_next_potion=1") != std::string::npos);
+    const RunConfig read = parse_run_config(text, RunConfig{});
+    TL_CHECK(read.dpad_skill_sets);
+    TL_CHECK(read.bumper_next_potion);
+    // A file from before the keys keeps the console's ways.
+    TL_CHECK(!parse_run_config("debug=1\n", RunConfig{}).dpad_skill_sets);
+    TL_CHECK(!parse_run_config("debug=1\n", RunConfig{}).bumper_next_potion);
+}
+
 /// The free camera is a mod now: a new file has no line for it, and one from before is still read
 /// (it says whether the mod starts on).
 TL_TEST(the_free_camera_line_is_read_not_written) {

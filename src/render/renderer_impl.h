@@ -653,6 +653,9 @@ struct Renderer::Impl : tl::core::World {
     bool second_bag_tap = false;
     /// ...and a tap on its skill set button.
     bool second_set_tap = false;
+    /// `dpad_skill_sets`: the D-pad's left and right held, for the pet's two commands there.
+    bool dpad_left_held = false;
+    bool dpad_right_held = false;
     /// ...and on one of its spell buttons: the slot of the spell to cast, or -1.
     int second_spell_tap = -1;
     void second_screen_gone();
