@@ -357,11 +357,28 @@ void Renderer::Impl::MouseGame::update_over(bool active) {
     units.clear();
     if (active && g.camera != nullptr && input.pointer && g.subject_node != nullptr) {
         g.load_unit_types();
-        const tl::core::ScreenMatrix matrix = screen_matrix();
-        const float x = input.pointer_x * 2.0f - 1.0f;
-        const float y = 1.0f - input.pointer_y * 2.0f;
-        pick_character(matrix, x, y, over);
-        if (over.unit_entity == nullptr) pick_item(matrix, x, y, over);
+        Ogre::SceneNode* label_item =
+            hud_blocks ? nullptr : g.game_hud.ground_item_at(input.pointer_x, input.pointer_y);
+        if (label_item != nullptr) {
+            for (const DroppedWorldItem& dropped : g.dropped_items) {
+                if (dropped.node != label_item || dropped.flying || !dropped.presence.active ||
+                    !dropped.presence.visible) {
+                    continue;
+                }
+                over.have_item = true;
+                over.item.target.kind = Kind::Dropped;
+                over.item.target.dropped = dropped.node;
+                over.item_entity = dropped.entity;
+                break;
+            }
+        }
+        if (!over.have_item) {
+            const tl::core::ScreenMatrix matrix = screen_matrix();
+            const float x = input.pointer_x * 2.0f - 1.0f;
+            const float y = 1.0f - input.pointer_y * 2.0f;
+            pick_character(matrix, x, y, over);
+            if (over.unit_entity == nullptr) pick_item(matrix, x, y, over);
+        }
     }
     show_character(over);
     show_item(over.item_entity);

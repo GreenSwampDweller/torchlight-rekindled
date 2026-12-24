@@ -115,6 +115,9 @@ struct ItemLabelRect {
     float x = 0.0f, y = 0.0f, width = 0.0f, height = 0.0f;
 };
 
+/// The topmost rectangle containing the pointer, or -1. Rectangles are in drawing order.
+int item_label_at(const std::vector<ItemLabelRect>& rects, float x, float y);
+
 /// The window's size: the text's extent and the font's line height, each
 /// padded. `ratio` is the setting multiplies by.
 ItemLabelRect item_label_size(float text_width, float line_height, float ratio);
