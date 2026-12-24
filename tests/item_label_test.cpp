@@ -176,6 +176,18 @@ TL_TEST(item_labels_stack_without_overlap) {
     TL_CHECK(near(apart[0].y, spot.y) && near(apart[1].y, spot.y));
 }
 
+TL_TEST(item_label_pick_uses_the_stacked_positions_and_drawing_order) {
+    const tl::core::ItemLabelRect spot{600.0f, 350.0f, 64.0f, 19.0f};
+    std::vector<tl::core::ItemLabelRect> labels{spot, spot};
+    tl::core::stack_item_labels(labels, kFrame, 2.0f, 720.0f);
+    TL_CHECK_EQ(tl::core::item_label_at(labels, 620.0f, labels[0].y + 5.0f), 0);
+    TL_CHECK_EQ(tl::core::item_label_at(labels, 620.0f, labels[1].y + 5.0f), 1);
+    TL_CHECK_EQ(tl::core::item_label_at(labels, 500.0f, 350.0f), -1);
+    labels[1] = labels[0];
+    TL_CHECK_EQ(tl::core::item_label_at(labels, 620.0f, 355.0f), 1);
+    TL_CHECK_EQ(tl::core::item_label_at(labels, 664.0f, 355.0f), -1);
+}
+
 /// At the top of the screen there is no room above: the second label goes below.
 TL_TEST(item_labels_stack_inside_the_screen) {
     const tl::core::ItemLabelRect size = tl::core::item_label_size(60.0f, 15.0f, 1.0f);

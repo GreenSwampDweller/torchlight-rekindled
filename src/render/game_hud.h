@@ -7,6 +7,7 @@
 #pragma once
 
 #include "core/hotbar.h"
+#include "core/item_label.h"
 #include "formats/cegui.h"
 #include "formats/uilayout.h"
 
@@ -108,6 +109,7 @@ struct HudState {
 /// Which labels exist and their colours are `core/item_label.h`'s.
 struct GroundLabel {
     std::string text;
+    Ogre::SceneNode* dropped_item = nullptr;
     /// Where the anchor (the item's position lifted by the camera's up
     /// vector) projects, in screen pixels.
     float at_x = 0.0f;
@@ -179,6 +181,8 @@ public:
     /// last one given is drawn on top (the highlighted label's `moveToFront`);
     /// past `kMaxGroundLabels` the rest are not drawn.
     void set_ground_labels(const std::vector<GroundLabel>& labels);
+    /// The dropped item under a visible label, at normalized screen coordinates.
+    Ogre::SceneNode* ground_item_at(float x, float y) const;
     static constexpr size_t kMaxGroundLabels = 32;
 
 private:
@@ -322,6 +326,7 @@ private:
     void destroy_labels();
     std::vector<LabelSlot> labels_;
     std::vector<GroundLabel> ground_labels_;
+    std::vector<tl::core::ItemLabelRect> ground_label_rects_;
     Ogre::Overlay* label_overlay_ = nullptr;       ///< the panels and buttons
     Ogre::Overlay* label_text_overlay_ = nullptr;  ///< their words
     Ogre::OverlayContainer* label_root_ = nullptr;

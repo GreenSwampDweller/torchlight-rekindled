@@ -1175,6 +1175,7 @@ void GameHud::destroy_labels() {
     }
     labels_.clear();
     ground_labels_.clear();
+    ground_label_rects_.clear();
     if (label_root_ != nullptr && label_overlay_ != nullptr) label_overlay_->remove2D(label_root_);
     if (label_text_root_ != nullptr && label_text_overlay_ != nullptr) {
         label_text_overlay_->remove2D(label_text_root_);
@@ -1194,7 +1195,14 @@ void GameHud::set_ground_labels(const std::vector<GroundLabel>& labels) {
     layout_labels();
 }
 
+Ogre::SceneNode* GameHud::ground_item_at(float x, float y) const {
+    if (!visible_ || x < 0.0f || x >= 1.0f || y < 0.0f || y >= 1.0f) return nullptr;
+    const int index = tl::core::item_label_at(ground_label_rects_, x * width_, y * height_);
+    return index < 0 ? nullptr : ground_labels_[static_cast<size_t>(index)].dropped_item;
+}
+
 void GameHud::layout_labels() {
+    ground_label_rects_.clear();
     if (labels_.empty()) return;
     const float across = static_cast<float>(width_ > 0 ? width_ : 1);
     const float down = static_cast<float>(height_ > 0 ? height_ : 1);
@@ -1249,6 +1257,13 @@ void GameHud::layout_labels() {
             kLabelFrameGrowTall - kStackedLabelFade};
         tl::core::stack_item_labels(ordered, frame, kStackedLabelGap, kConsoleLines);
         for (size_t i = 0; i < shown; ++i) rects[by_order[i]] = ordered[i];
+    }
+    ground_label_rects_.reserve(shown);
+    for (const tl::core::ItemLabelRect& at : rects) {
+        ground_label_rects_.push_back({(at.x + kLabelFrameLeft) * pixel,
+                                       (at.y + kLabelFrameTop) * pixel,
+                                       (at.width + kLabelFrameGrowWide) * pixel,
+                                       (at.height + kLabelFrameGrowTall) * pixel});
     }
     for (size_t i = 0; i < labels_.size(); ++i) {
         LabelSlot& slot = labels_[i];

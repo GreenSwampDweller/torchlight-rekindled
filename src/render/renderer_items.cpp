@@ -1862,7 +1862,8 @@ void Renderer::Impl::step_ground_labels() {
     };
     int highlighted_index = -1;
     auto add = [&](const std::string& name, const Ogre::Vector3& at, bool highlighted,
-                   uint32_t type, const tl::core::ItemLabelFacts& facts) {
+                   uint32_t type, const tl::core::ItemLabelFacts& facts,
+                   Ogre::SceneNode* dropped_node = nullptr) {
         tl::core::ItemLabelQuery query;
         query.highlighted = highlighted;
         query.container = unit_types.isa(type, tl::core::unit_type::kContainer);
@@ -1875,6 +1876,7 @@ void Renderer::Impl::step_ground_labels() {
         if (!tl::core::item_label_wanted(query)) return;
         tl::render::GroundLabel label;
         label.text = tl::core::item_label_text(name);
+        label.dropped_item = dropped_node;
         project(at, label.at_x, label.at_y);
         const tl::core::LabelColour colour = tl::core::item_label_colour(
             tl::core::item_label_tint(facts), highlighted, item_label_colours);
@@ -1907,7 +1909,7 @@ void Renderer::Impl::step_ground_labels() {
         }
         // Gold's name is `CItem::getItemName`, `+0x210`.
         const std::string& name = dropped.is_gold ? item.display_name : tl::core::item_name(item);
-        add(name, at, static_cast<int>(i) == item_targeted, type, facts);
+        add(name, at, static_cast<int>(i) == item_targeted, type, facts, dropped.node);
     }
 
     // Every `CTriggerUnit` is a `CItem`, labelled the same way; a non-takeable one only

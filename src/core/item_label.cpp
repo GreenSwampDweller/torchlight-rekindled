@@ -102,6 +102,16 @@ std::string item_label_text(const std::string& name) {
     return text;
 }
 
+int item_label_at(const std::vector<ItemLabelRect>& rects, float x, float y) {
+    for (size_t i = rects.size(); i > 0; --i) {
+        const ItemLabelRect& rect = rects[i - 1];
+        if (x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height) {
+            return static_cast<int>(i - 1);
+        }
+    }
+    return -1;
+}
+
 // The label window's size: the text's extent and the line
 // height, each padded, scaled by the setting.
 ItemLabelRect item_label_size(float text_width, float line_height, float ratio) {
