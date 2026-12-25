@@ -1,5 +1,6 @@
 // The CEGUI XML reader (`formats/cegui.h`): attribute entities and colours.
 #include "formats/cegui.h"
+#include "render/cegui_text.h"
 #include "test_support.h"
 
 #include <cstdint>
@@ -109,6 +110,25 @@ TL_TEST(a_gui_layout_reads_its_window_tree) {
     TL_CHECK_EQ(quit->property("Tooltip", "?"), std::string("?"));
     TL_CHECK(layout.find("root/quit") == nullptr);
     TL_CHECK(!parse_text<tl::formats::GuiLayout>(tl::formats::parse_gui_layout, "<GUILayout/>").ok);
+}
+
+TL_TEST(gui_text_vertical_alignment_uses_skin_defaults_and_explicit_formatting) {
+    tl::formats::GuiWindow window;
+    window.type = "GuiLook/StaticText";
+    TL_CHECK_EQ(tl::render::cegui_vertical_text_alignment(window), 1);
+    window.type = "GuiLook/StaticTextOutline";
+    TL_CHECK_EQ(tl::render::cegui_vertical_text_alignment(window), 1);
+
+    window.properties.emplace_back("VertFormatting", "TopAligned");
+    TL_CHECK_EQ(tl::render::cegui_vertical_text_alignment(window), 0);
+    window.properties[0].second = "BottomAligned";
+    TL_CHECK_EQ(tl::render::cegui_vertical_text_alignment(window), 2);
+
+    window.type = "ceguiWidget/StaticText";
+    window.properties.clear();
+    TL_CHECK_EQ(tl::render::cegui_vertical_text_alignment(window), 0);
+    window.properties.emplace_back("VertFormatting", "CentreAligned");
+    TL_CHECK_EQ(tl::render::cegui_vertical_text_alignment(window), 1);
 }
 
 // `{{0.5,-507},{1,-64}}`, whitespace as the files have it; 0.5 * 1024 - 507 * 1
