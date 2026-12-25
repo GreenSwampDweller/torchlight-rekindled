@@ -5,6 +5,7 @@
 
 #include "core/log.h"
 #include "core/text.h"
+#include "render/cegui_text.h"
 #include "render/menu_chrome.h"
 #include "render/overlay_set.h"
 #include "render/text_layout.h"
@@ -114,8 +115,7 @@ bool ends_with(const std::string& text, const char* tail) {
 ///   `HorizontalAlignment`, `VerticalAlignment`   `HORIZONTAL`, `VERTICLE`
 ///   `Text`, `Font`, `TextColour`                 `TEXT`, `FONT`, `COLOR`
 ///   `HorzTextFormatting`, `VertFormatting`       the text's alignment and wrap
-///     (`ceguiWidgets.looknfeel` starts both text widgets `LeftAligned` and
-///     `TopAligned`)
+///     (console text defaults to top, PC `GuiLook` text to centre)
 ///   `Image`             `IMAGE`, the image's name without its set
 ///   `Visible` `False`   hidden at run time, so it can be shown
 ///   the window's type   `LOOK N FEEL`, which picks the frame
@@ -177,9 +177,9 @@ tl::formats::UiObject export_object(const tl::formats::GuiWindow& window) {
     if (across.find("Centre") != std::string::npos) put("HORIZONTAL ALIGN", "CENTER");
     if (across.find("Right") != std::string::npos) put("HORIZONTAL ALIGN", "RIGHT");
     if (across.compare(0, 8, "WordWrap") == 0) put("WORD WRAP", "true");
-    const std::string down = window.property("VertFormatting", empty);
-    if (down.find("Centre") != std::string::npos) put("VERTICAL ALIGN", "CENTER");
-    if (down.find("Bottom") != std::string::npos) put("VERTICAL ALIGN", "BOTTOM");
+    const int vertical_text = cegui_vertical_text_alignment(window);
+    if (vertical_text == 1) put("VERTICAL ALIGN", "CENTER");
+    if (vertical_text == 2) put("VERTICAL ALIGN", "BOTTOM");
 
     if (has_image) put("IMAGE", image_name);
     if (has_hover) put("HOVER", hover_name);
