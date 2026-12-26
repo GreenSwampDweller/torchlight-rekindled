@@ -395,6 +395,14 @@ void read_key_events() {
     while (XPending(display) > 0) {
         XEvent event{};
         XNextEvent(display, &event);
+        if (event.type == ButtonPress) {
+            if (event.xbutton.button == Button4) {
+                note_wheel(120);
+            } else if (event.xbutton.button == Button5) {
+                note_wheel(-120);
+            }
+            continue;
+        }
         if (event.type != KeyPress) continue;
         char bytes[32] = {};
         KeySym sym = NoSymbol;
@@ -753,8 +761,8 @@ void set_input_window(std::uintptr_t window) {
     g_window = static_cast<Window>(window);
     Display* display = x_display();
     if (display == nullptr || g_window == 0) return;
-    // Another client's window: KeyPress may be selected by any number of clients.
-    XSelectInput(display, g_window, KeyPressMask);
+    // Another client's window: these masks are selected per client.
+    XSelectInput(display, g_window, KeyPressMask | ButtonPressMask);
     XFlush(display);
 }
 
