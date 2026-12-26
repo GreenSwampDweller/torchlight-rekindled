@@ -334,8 +334,9 @@ void Renderer::Impl::MousePanes::sync_tooltip(bool pointer, const HudOver& hud) 
         return;
     }
     const tl::core::InventorySlot& held = held_in->slots()[static_cast<size_t>(slot)];
-    const std::string key = owner + std::to_string(slot) + ":" + std::to_string(held.count) + ":" +
-                            held.item.name + (trading ? "$" : "");
+    const std::string key =
+        owner + std::to_string(slot) + ":" + std::to_string(held.count) + ":" + held.item.name +
+        ":" + (held.item.identified ? "identified" : "unidentified") + (trading ? "$" : "");
     if (key == tip_key && over_x == tip_x && over_y == tip_y) return;
     tip_key = key;
     tip_x = over_x;
