@@ -1444,11 +1444,11 @@ void Renderer::Impl::unit_theme_updated(UnitThemeState& state, Ogre::Entity* ent
 
     const tl::core::ThemeParticleUnit unit = trigger_unit(
         state, entity, unit_type, theme != nullptr ? theme->name : std::string(), true);
-    const std::vector<tl::core::ThemeParticleStep> steps =
+    std::vector<tl::core::ThemeParticleStep> steps =
         state.triggers.unit_theme_updated(theme, removed, unit, tl::core::volatile_random());
     configure_trigger_nodes(state, entity);
 
-    for (const tl::core::ThemeParticleStep& step : steps) {
+    for (tl::core::ThemeParticleStep& step : steps) {
         const tl::core::ThemeParticleTrigger& trigger = state.triggers.triggers()[step.trigger];
         UnitThemeState::Drawn& drawn = state.drawn[static_cast<size_t>(trigger.particle)];
         if (step.start) {
@@ -1468,10 +1468,9 @@ void Renderer::Impl::unit_theme_updated(UnitThemeState& state, Ogre::Entity* ent
                 drawn.tag->setPosition(unit_node->_getFullTransform() * local);
             }
         }
-        // `CParticle::Start` / `Stop` are the port's particle engine's: a stopped theme
-        // particle is hidden, and shown when the theme returns.
-        for (Ogre::SceneNode* holder : drawn.holders) holder->setVisible(step.start);
+        if (!step.start) step.at_once = true;
     }
+    apply_trigger_steps(state, steps);
 }
 
 tl::core::ThemeParticleUnit Renderer::Impl::trigger_unit(UnitThemeState& state,
@@ -1621,7 +1620,11 @@ void Renderer::Impl::apply_trigger_steps(UnitThemeState& state,
             if (step.start) {
                 restart_particle_system(system);
                 if (system.cparticle != 0) started.insert(system.cparticle);
-            } else if (!at_once) {
+            } else if (at_once) {
+                stop_torchlight_particle(system.pu);
+                system.pu_dying = false;
+                system.finished = true;
+            } else {
                 stop_particle_emission(system);
             }
         }
@@ -1722,7 +1725,16 @@ void Renderer::Impl::step_unit_themes() {
             // updated; what does not stop stays on the body.
             if (!su.themes.stopped_by_death) {
                 su.themes.stopped_by_death = true;
-                apply_trigger_steps(su.themes, su.themes.triggers.die());
+                std::vector<tl::core::ThemeParticleStep> steps = su.themes.triggers.die();
+                for (tl::core::ThemeParticleStep& step : steps) {
+                    const tl::core::UnitTheme* theme =
+                        su.themes.triggers.triggers()[step.trigger].theme;
+                    // The stun ribbon is outside the unit's scene node.
+                    if (theme != nullptr && tl::core::upper_ascii(theme->name) == "STUNNED") {
+                        step.at_once = true;
+                    }
+                }
+                apply_trigger_steps(su.themes, steps);
             }
             update_theme_particle_positions(su.themes, su.entity);
             // `CCharacter::completeDeath`, once the fall
