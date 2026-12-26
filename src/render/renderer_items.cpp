@@ -976,6 +976,7 @@ void Renderer::Impl::equip_unit_items(Ogre::Entity* entity, const std::string& u
         }
         Ogre::Entity* held = scene->createEntity(mesh);
         rebind_materials(held);
+        apply_qualified_materials(held, dir);
         // `CCharacter::setRimlight` lights the equipped items too
         // (`CEquipment` vtable +0x150).
         apply_rim_light(held, rim_light_texture);
@@ -1131,6 +1132,7 @@ bool Renderer::Impl::equip_weapon_item(const tl::core::ItemStats& item, int loca
     }
     weapon_entity = scene->createEntity(mesh);
     rebind_materials(weapon_entity);
+    apply_qualified_materials(weapon_entity, dir);
     // `CCharacter::setRimlight` hands its texture to every equipped
     // item's `setRimlight` (`CEquipment` vtable +0x150).
     apply_rim_light(weapon_entity, rim_light_texture);
@@ -1331,6 +1333,7 @@ Ogre::Entity* Renderer::Impl::create_item_entity(const tl::core::ItemStats& item
 
     Ogre::Entity* entity = scene->createEntity(mesh);
     rebind_materials(entity);
+    apply_qualified_materials(entity, dir);
     return entity;
 }
 
@@ -1862,7 +1865,8 @@ void Renderer::Impl::step_ground_labels() {
     };
     int highlighted_index = -1;
     auto add = [&](const std::string& name, const Ogre::Vector3& at, bool highlighted,
-                   uint32_t type, const tl::core::ItemLabelFacts& facts) {
+                   uint32_t type, const tl::core::ItemLabelFacts& facts,
+                   Ogre::SceneNode* dropped_node = nullptr) {
         tl::core::ItemLabelQuery query;
         query.highlighted = highlighted;
         query.container = unit_types.isa(type, tl::core::unit_type::kContainer);
@@ -1875,6 +1879,7 @@ void Renderer::Impl::step_ground_labels() {
         if (!tl::core::item_label_wanted(query)) return;
         tl::render::GroundLabel label;
         label.text = tl::core::item_label_text(name);
+        label.dropped_item = dropped_node;
         project(at, label.at_x, label.at_y);
         const tl::core::LabelColour colour = tl::core::item_label_colour(
             tl::core::item_label_tint(facts), highlighted, item_label_colours);
@@ -1907,7 +1912,7 @@ void Renderer::Impl::step_ground_labels() {
         }
         // Gold's name is `CItem::getItemName`, `+0x210`.
         const std::string& name = dropped.is_gold ? item.display_name : tl::core::item_name(item);
-        add(name, at, static_cast<int>(i) == item_targeted, type, facts);
+        add(name, at, static_cast<int>(i) == item_targeted, type, facts, dropped.node);
     }
 
     // Every `CTriggerUnit` is a `CItem`, labelled the same way; a non-takeable one only
