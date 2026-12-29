@@ -2,6 +2,7 @@
 // frame with the wardrobe editor's column (`MainMenu::show_editor`), scrolled by the page, and
 // to the right a "Don't show this menu again" checkbox; Start plays.
 #include "core/log.h"
+#include "core/mods.h"
 #include "core/run_config.h"
 #include "render/menu_chrome.h"
 #include "render/overlay_set.h"
@@ -595,6 +596,7 @@ bool run_start_mods_menu(Renderer& renderer, RendererConfig& rc, int argc, char*
     if (!switched && !dont_show_again) return true;
 
     const std::vector<std::string> mounted = rc.mod_data;
+    const bool msaa_was_on = tl::core::msaa_mod_on();
     rc.mod_data.clear();
     rc.mod_names.clear();
     tl::core::mods_from_command_line(argc, argv, rc.game_data, rc.mod_data, rc.mod_names);
@@ -602,7 +604,8 @@ bool run_start_mods_menu(Renderer& renderer, RendererConfig& rc, int argc, char*
         rc.stats_overlay = tl::core::fps_overlay_mod_on();
         renderer.set_stats_overlay(rc.stats_overlay);
     }
-    if (rc.mod_data == mounted) return true;
+    // The window must be recreated when its sample count changes.
+    if (rc.mod_data == mounted && msaa_was_on == tl::core::msaa_mod_on()) return true;
     TL_LOG_INFO("mods page: %zu mod(s) on; restarting on them", rc.mod_names.size());
     if (!renderer.restart(rc)) {
         TL_LOG_ERROR("mods page: the restart failed");

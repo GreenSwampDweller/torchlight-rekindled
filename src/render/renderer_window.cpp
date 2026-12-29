@@ -129,7 +129,7 @@ void Renderer::Impl::second_screen_arrived(void* native_window, void* configurat
         if (second_window == nullptr) {
             // The depth and stencil sizes the main window asks for (platform_window_params):
             // the same EGL config, which sharing with its context needs.
-            Ogre::NameValuePairList params{{"FSAA", "0"}};
+            Ogre::NameValuePairList params{{"FSAA", std::to_string(window->getFSAA())}};
             params["externalWindowHandle"] =
                 std::to_string(reinterpret_cast<std::size_t>(native_window));
             if (configuration != nullptr) {

@@ -3693,7 +3693,7 @@ bool Renderer::dump_frame(const std::string& png_path) {
     // dump is identical whether or not --headless was passed.
     Ogre::TexturePtr target = Ogre::TextureManager::getSingleton().createManual(
         "tl/dump_frame", Ogre::RGN_DEFAULT, Ogre::TEX_TYPE_2D, m.config.width, m.config.height, 0,
-        Ogre::PF_BYTE_RGBA, Ogre::TU_RENDERTARGET);
+        Ogre::PF_BYTE_RGBA, Ogre::TU_RENDERTARGET, nullptr, false, m.window->getFSAA());
 
     Ogre::RenderTexture* render_target = target->getBuffer()->getRenderTarget();
     Ogre::Viewport* viewport = render_target->addViewport(m.camera);

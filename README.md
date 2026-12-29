@@ -301,10 +301,16 @@ description and author are shown on the right, and under them a **Don't show
 this menu again** checkbox, which only right reaches (left goes back). A
 switches the highlighted row or ticks the checkbox; Start (or B) goes on to the
 main menu. The choice is kept in `mods/mods.dat`, as the PC game keeps it. A
-mod's `music/` stands in for the game's. Two mods are the engine's own, made on
+mod's `music/` stands in for the game's. Four mods are the engine's own, made on
 the first start: the free camera, `mods/FreeCamera/`, and **FPS Overlay**,
 `mods/FpsOverlay/`, the frame rate in a corner (on as an older `config.txt`'s
-`fps` line said; **L3** still hides and shows it for the run).
+`fps` line said; **L3** still hides and shows it for the run), and **Stacked Labels**,
+`mods/StackedLabels/`, which separates overlapping item names on the floor. Under
+mouse controls, clicking a dropped item's label picks it up, with or without
+Stacked Labels. **4x MSAA** (`mods/MSAA/`, off by default) smooths polygon edges
+without blurring textures. It needs a device that supports four samples and uses
+more graphics memory and processing power, especially at 4K. Transparent
+texture edges may remain jagged.
 
 Ticking **Don't show this menu again** sets `mods_menu=0` in `config.txt`: the
 game then starts without the page and **without any mods**. Set it back to
@@ -315,6 +321,8 @@ back. iOS has no page and takes `mods/mods.dat` as it is.
 
 How to build the engine for each platform (Windows, Linux, Nintendo Switch,
 Nintendo Switch 2, Android and iOS) is in [docs/building.md](docs/building.md).
+For the repository layout and tech stack, see
+[docs/architecture.md](docs/architecture.md).
 
 ## Legal
 

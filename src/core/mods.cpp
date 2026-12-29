@@ -108,6 +108,7 @@ bool make_directory(const std::string& path) {
 bool g_free_camera = false;
 bool g_fps_overlay = false;
 bool g_stacked_labels = false;
+bool g_msaa = false;
 ModArchiveReader g_archive_reader;
 
 bool ends_with_upper(const std::string& text, const char* suffix) {
@@ -154,6 +155,28 @@ std::string folder_of(const std::string& directory) {
     path.pop_back();
     const size_t slash = path.find_last_of('/');
     return slash == std::string::npos ? path : path.substr(slash + 1);
+}
+
+// Ignore only the unmodified built-in mod from the earlier texture-filter experiment.
+bool obsolete_bilinear_mod(const std::string& dir, const std::string& folder) {
+    if (upper_ascii(folder) != "BILINEARFILTER") return false;
+    const std::string path = dir + folder + "/";
+    const std::vector<std::string> files = list_entries(path, false);
+    if (files.size() != 1 || upper_ascii(files.front()) != "MOD.DAT" ||
+        !list_entries(path, true).empty()) {
+        return false;
+    }
+    std::vector<uint8_t> bytes;
+    if (!read_file(path + files.front(), bytes)) return false;
+    const tl::formats::AdmFile info = tl::formats::parse_dat_text(bytes.data(), bytes.size());
+    return info.ok && info.section() == "MOD" && info.records().size() == 4 &&
+           info.root.children.empty() &&
+           info.string_or("NAME", "") == "Bilinear Texture Filter" &&
+           info.string_or("AUTHOR", "") == "Torchlight Rekindled" &&
+           info.string_or("DESCRIPTION", "") ==
+               "Smooths game material textures that use point filtering. "
+               "Most textures already use bilinear filtering." &&
+           info.bool_or("BILINEAR_FILTER", false);
 }
 
 void append_utf16(std::vector<uint8_t>& out, const std::string& text) {
@@ -280,6 +303,18 @@ ModList load_mods(const std::string& mods_dir) {
     // Folders and zips in one name order, as one listing would give them.
     std::vector<std::string> names = folders;
     names.insert(names.end(), archives.begin(), archives.end());
+    for (const std::string& folder : folders) {
+        if (!obsolete_bilinear_mod(dir, folder)) continue;
+        names.erase(std::remove(names.begin(), names.end(), folder), names.end());
+        auto& children = listed.root.children;
+        children.erase(std::remove_if(children.begin(), children.end(),
+                                      [&](const tl::formats::AdmSection& mod) {
+                                          const std::string path = mod.string_or("DIRECTORY", "");
+                                          return !path.empty() &&
+                                                 upper_ascii(folder_of(path)) == upper_ascii(folder);
+                                      }),
+                       children.end());
+    }
     std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
         return upper_ascii(a) < upper_ascii(b);
     });
@@ -320,6 +355,7 @@ ModList load_mods(const std::string& mods_dir) {
                 mod.free_camera = info.bool_or("FREE_CAMERA", false);
                 mod.fps_overlay = info.bool_or("FPS_OVERLAY", false);
                 mod.stack_labels = info.bool_or("STACK_LABELS", false);
+                mod.msaa = info.bool_or("MSAA_4X", false);
             }
         }
         // `reloadModFiles` runs for a mod that is on, and only that one learns it is empty.
@@ -335,9 +371,8 @@ ModList load_mods(const std::string& mods_dir) {
     return list;
 }
 
-// DIVERGENCE (platform): the free camera, the frame-rate overlay and the stacked labels are the
-// port's own, each a mod of its own so it is switched where the mods are. Made once: a `mods.dat` naming one (a
-// player who deleted it) is left be.
+// DIVERGENCE (platform): the port's own features are switched as mods. Made once: a `mods.dat`
+// naming one (a player who deleted it) is left be.
 bool make_port_mod(const std::string& dir, const char* mod_folder, const std::string& info) {
     for (const std::string& folder : list_entries(dir, true)) {
         if (upper_ascii(folder) == upper_ascii(mod_folder)) return false;
@@ -367,6 +402,8 @@ bool fps_overlay_mod_on() { return g_fps_overlay; }
 
 bool stacked_labels_mod_on() { return g_stacked_labels; }
 
+bool msaa_mod_on() { return g_msaa; }
+
 // `CFileSystem::reload`.
 ModList load_game_mods(const std::string& game_data, const std::string& mods_dir, bool free_camera,
                        bool fps_overlay) {
@@ -387,24 +424,33 @@ ModList load_game_mods(const std::string& game_data, const std::string& mods_dir
         "<STRING>DESCRIPTION:The names of items on the floor stack above and below one "
         "another instead of overlapping, so every one can be read.\r\n"
         "<BOOL>STACK_LABELS:true\r\n");
+    const bool made_msaa = make_port_mod(
+        dir, kMsaaMod,
+        "<STRING>NAME:4x MSAA\r\n<STRING>AUTHOR:Torchlight Rekindled\r\n"
+        "<STRING>DESCRIPTION:Smooths polygon edges with 4x multisampling. "
+        "Uses more graphics memory and performance.\r\n<BOOL>MSAA_4X:true\r\n");
     ModList mods = load_mods(dir);
     g_free_camera = false;
     g_fps_overlay = false;
     g_stacked_labels = false;
+    g_msaa = false;
     for (ModInfo& mod : mods.mods) {
         const std::string folder = upper_ascii(mod.folder);
         if ((made_camera && !free_camera && folder == upper_ascii(kFreeCameraMod)) ||
             (made_overlay && !fps_overlay && folder == upper_ascii(kFpsOverlayMod)) ||
-            (made_labels && folder == upper_ascii(kStackedLabelsMod))) {
+            (made_labels && folder == upper_ascii(kStackedLabelsMod)) ||
+            (made_msaa && folder == upper_ascii(kMsaaMod))) {
             mod.priority = -1;
         }
         g_free_camera = g_free_camera || (mod.active() && mod.free_camera);
         g_fps_overlay = g_fps_overlay || (mod.active() && mod.fps_overlay);
         g_stacked_labels = g_stacked_labels || (mod.active() && mod.stack_labels);
+        g_msaa = g_msaa || (mod.active() && mod.msaa);
     }
     // DIVERGENCE (platform): `mods.dat` is written now rather than by the filter's destructor at
     // exit (`CModFileFilter::~CModFileFilter`), which a device's game seldom reaches.
-    if ((mods.found_new || made_camera || made_overlay || made_labels) && !save_mods(mods)) {
+    if ((mods.found_new || made_camera || made_overlay || made_labels || made_msaa) &&
+        !save_mods(mods)) {
         TL_LOG_WARN("mods: could not write %smods.dat", mods.mods_dir.c_str());
     }
     return mods;
@@ -428,6 +474,7 @@ void mods_from_command_line(int argc, char** argv, const std::string& game_data,
     g_free_camera = false;
     g_fps_overlay = false;
     g_stacked_labels = false;
+    g_msaa = false;
     if (safe_mode || (kModsPage && !run_config().mods_menu)) return;
     const ModList mods =
         load_game_mods(game_data, mods_dir, run_config().free_camera, run_config().fps);
@@ -438,11 +485,11 @@ void mods_from_command_line(int argc, char** argv, const std::string& game_data,
 
 namespace {
 
-// The free camera's, the overlay's and the stacked labels': they change no game data.
+// The port's own mods change no game data.
 bool port_mod(const ModInfo& mod) {
     const std::string folder = upper_ascii(mod.folder);
     return folder == upper_ascii(kFreeCameraMod) || folder == upper_ascii(kFpsOverlayMod) ||
-           folder == upper_ascii(kStackedLabelsMod);
+           folder == upper_ascii(kStackedLabelsMod) || folder == upper_ascii(kMsaaMod);
 }
 
 }  // namespace
