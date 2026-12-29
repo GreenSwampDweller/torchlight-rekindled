@@ -64,6 +64,7 @@ uint32_t stats_figure_colour(int difference);
 struct StatsPageView {
     std::string points[4];        ///< `strPts`.. the attribute with effects
     uint32_t points_colour[4]{};  ///< against the attribute before effects
+    int equipment_bonus[4]{};     ///< change attributable to equipped items and their sets
     /// `strDMG`, `dexDMG`, `magicDMG`, `defArmor`: "min-max".
     std::string damage[4];
     /// the maximum against it without effects; armour against `baseArmorBonus`
@@ -78,6 +79,9 @@ struct StatsPageView {
     bool spend_shown = false;    ///< `spendPoints`: either of the two
     bool help_shown[4]{};        ///< `StrHelp`..: the selection's, when `spend_shown`
 };
+
+/// Total attribute followed by its signed equipment contribution, if nonzero.
+std::string stats_page_attribute_text(const StatsPageView& view, int attribute);
 
 /// `CStatsXenon::updateStats`: commit, read every figure, revert (in that
 /// order, so the revert's "above 2" applies), clear `dirty`. `effects` are the totals.
