@@ -201,17 +201,21 @@ TL_TEST(port_mods_made_once) {
     TL_CHECK(std::filesystem::exists(dir / "mods" / "FreeCamera" / "mod.dat"));
     TL_CHECK(std::filesystem::exists(dir / "mods" / "FpsOverlay" / "mod.dat"));
     TL_CHECK(std::filesystem::exists(dir / "mods" / "StackedLabels" / "mod.dat"));
-    TL_CHECK(list.mods.size() == 3);
+    TL_CHECK(std::filesystem::exists(dir / "mods" / "MSAA" / "mod.dat"));
+    TL_CHECK(list.mods.size() == 4);
     const tl::core::ModInfo* camera = find_mod(list, tl::core::kFreeCameraMod);
     const tl::core::ModInfo* overlay = find_mod(list, tl::core::kFpsOverlayMod);
     const tl::core::ModInfo* labels = find_mod(list, tl::core::kStackedLabelsMod);
+    const tl::core::ModInfo* msaa = find_mod(list, tl::core::kMsaaMod);
     TL_CHECK(camera != nullptr && camera->free_camera && camera->priority == -1);
     TL_CHECK(overlay != nullptr && overlay->fps_overlay && overlay->priority >= 0);
     // Stacked labels are made switched off: the floor's names as the console drew them.
     TL_CHECK(labels != nullptr && labels->stack_labels && labels->priority == -1);
+    TL_CHECK(msaa != nullptr && msaa->msaa && msaa->priority == -1);
     TL_CHECK(!tl::core::free_camera_mod_on());
     TL_CHECK(tl::core::fps_overlay_mod_on());
     TL_CHECK(!tl::core::stacked_labels_mod_on());
+    TL_CHECK(!tl::core::msaa_mod_on());
     TL_CHECK(tl::core::enabled_mod_names(list).empty());
     // Deleted by the player: mods.dat still names it, so it is not made again.
     std::filesystem::remove_all(dir / "mods" / "FreeCamera");
@@ -232,19 +236,85 @@ TL_TEST(port_mods_switched) {
     tl::core::ModInfo* camera = find_mod(list, tl::core::kFreeCameraMod);
     tl::core::ModInfo* overlay = find_mod(list, tl::core::kFpsOverlayMod);
     tl::core::ModInfo* labels = find_mod(list, tl::core::kStackedLabelsMod);
-    TL_CHECK(camera != nullptr && overlay != nullptr && labels != nullptr);
-    if (camera == nullptr || overlay == nullptr || labels == nullptr) return;
+    tl::core::ModInfo* msaa = find_mod(list, tl::core::kMsaaMod);
+    TL_CHECK(camera != nullptr && overlay != nullptr && labels != nullptr && msaa != nullptr);
+    if (camera == nullptr || overlay == nullptr || labels == nullptr || msaa == nullptr) return;
     camera->priority = 0;
     overlay->priority = -1;
     labels->priority = 1;
+    msaa->priority = 2;
     TL_CHECK(tl::core::save_mods(list));
     // Made no second time: the old lines no longer decide.
     list = tl::core::load_game_mods("", mods, false, true);
     TL_CHECK(tl::core::free_camera_mod_on());
     TL_CHECK(!tl::core::fps_overlay_mod_on());
     TL_CHECK(tl::core::stacked_labels_mod_on());
+    TL_CHECK(tl::core::msaa_mod_on());
     TL_CHECK(tl::core::enabled_mod_names(list).empty());
     TL_CHECK(tl::core::active_mod_roots(list).empty());
+    msaa = find_mod(list, tl::core::kMsaaMod);
+    TL_CHECK(msaa != nullptr);
+    if (msaa == nullptr) return;
+    msaa->priority = -1;
+    TL_CHECK(tl::core::save_mods(list));
+    list = tl::core::load_game_mods("", mods, false, true);
+    TL_CHECK(!tl::core::msaa_mod_on());
+    msaa = find_mod(list, tl::core::kMsaaMod);
+    TL_CHECK(msaa != nullptr);
+    if (msaa == nullptr) return;
+    msaa->priority = 2;
+    TL_CHECK(tl::core::save_mods(list));
+    list = tl::core::load_game_mods("", mods, false, true);
+    TL_CHECK(tl::core::msaa_mod_on());
+    char program[] = "torchlight";
+    char safemode[] = "--safemode";
+    char* args[] = {program, safemode};
+    std::vector<std::string> roots, names;
+    tl::core::mods_from_command_line(2, args, "", roots, names);
+    TL_CHECK(!tl::core::msaa_mod_on());
+    std::filesystem::remove_all(dir);
+}
+
+TL_TEST(obsolete_bilinear_mod_is_ignored_without_deleting_it) {
+    const std::filesystem::path dir =
+        std::filesystem::temp_directory_path() / "tl_mods_obsolete_filter";
+    std::filesystem::remove_all(dir);
+    const auto legacy = dir / "BilinearFilter";
+    write_text(legacy / "mod.dat",
+               "[MOD]\n<STRING>NAME:Bilinear Texture Filter\n"
+               "<STRING>AUTHOR:Torchlight Rekindled\n"
+               "<STRING>DESCRIPTION:Smooths game material textures that use point filtering. "
+               "Most textures already use bilinear filtering.\n"
+               "<BOOL>BILINEAR_FILTER:true\n[/MOD]\n");
+    write_text(dir / "mods.dat",
+               "[MODS]\n<BOOL>CHECKFORNEW:true\n[MOD]\n"
+               "<STRING>DIRECTORY:BilinearFilter\n<INTEGER>PRIORITY:0\n"
+               "<BOOL>COMPRESSED:true\n[/MOD]\n[/MODS]\n");
+    tl::core::ModList list = tl::core::load_game_mods("", dir.string(), false, false);
+    TL_CHECK(find_mod(list, "BilinearFilter") == nullptr);
+    TL_CHECK(find_mod(list, tl::core::kMsaaMod) != nullptr);
+    TL_CHECK(std::filesystem::exists(legacy / "mod.dat"));
+    list = tl::core::load_game_mods("", dir.string(), false, false);
+    TL_CHECK(find_mod(list, "BilinearFilter") == nullptr);
+
+    write_text(legacy / "mod.dat",
+               "[MOD]\n<STRING>NAME:Bilinear Texture Filter\n"
+               "<STRING>AUTHOR:Torchlight Rekindled\n<STRING>DESCRIPTION:Custom\n"
+               "<BOOL>BILINEAR_FILTER:true\n[/MOD]\n");
+    list = tl::core::load_game_mods("", dir.string(), false, false);
+    TL_CHECK(find_mod(list, "BilinearFilter") != nullptr);
+
+    // A folder with additional user content must not be hidden.
+    write_text(legacy / "mod.dat",
+               "[MOD]\n<STRING>NAME:Bilinear Texture Filter\n"
+               "<STRING>AUTHOR:Torchlight Rekindled\n"
+               "<STRING>DESCRIPTION:Smooths game material textures that use point filtering. "
+               "Most textures already use bilinear filtering.\n"
+               "<BOOL>BILINEAR_FILTER:true\n[/MOD]\n");
+    write_text(legacy / "media" / "test.txt", "custom");
+    list = tl::core::load_game_mods("", dir.string(), false, false);
+    TL_CHECK(find_mod(list, "BilinearFilter") != nullptr);
+    TL_CHECK(std::filesystem::exists(legacy / "media" / "test.txt"));
     std::filesystem::remove_all(dir);
 }
 

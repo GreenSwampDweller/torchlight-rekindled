@@ -1,6 +1,7 @@
 // The renderer's implementation: resources, materials, scene, meshes, animation, particles, camera.
 // Split from renderer.cpp; the shared
 // declarations are in renderer_impl.h.
+#include "core/mods.h"
 #include "formats/dds.h"
 #include "render/menu_chrome.h"
 #include "render/renderer_impl.h"
@@ -2088,7 +2089,7 @@ bool window_fills_screen(const RendererConfig& config) {
 }
 
 Ogre::NameValuePairList window_params(const RendererConfig& config) {
-    Ogre::NameValuePairList params{{"FSAA", "0"}};
+    Ogre::NameValuePairList params{{"FSAA", tl::core::msaa_mod_on() ? "4" : "0"}};
     if (config.headless) {
         // GL still needs a context and a drawable; there is no windowless path.
         // The frame itself is rendered offscreen, so the window is never read.
@@ -2238,8 +2239,21 @@ bool Renderer::init(const RendererConfig& requested) {
     }
     if (!m.window) {
         TL_LOG_ERROR("failed to create a render window");
+        if (tl::core::msaa_mod_on()) {
+            tl::core::platform_error_message("Could not create the window with 4x MSAA.",
+                                             "Start with --safemode, or set the MSAA mod's "
+                                             "priority to -1 in mods/mods.dat.");
+        }
         return false;
     }
+    if (tl::core::msaa_mod_on() && m.window->getFSAA() != 4) {
+        TL_LOG_WARN("4x MSAA requested, but the window has %u samples", m.window->getFSAA());
+        tl::core::platform_error_message(
+            "4x MSAA is not available.",
+            "The game will use " + std::to_string(m.window->getFSAA()) +
+                " samples. Disable 4x MSAA in the mods menu.");
+    }
+    TL_LOG_INFO("window: %u MSAA samples", m.window->getFSAA());
     m.watch_window_surface();  // before anything pumps events: a resize needs the hooks
     m.adopt_window_size();
     if (GlThread::started()) {
