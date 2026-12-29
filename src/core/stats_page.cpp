@@ -86,6 +86,12 @@ uint32_t stats_figure_colour(int difference) {
     return 0xFFFFFFFFu;
 }
 
+std::string stats_page_attribute_text(const StatsPageView& view, int attribute) {
+    const int bonus = view.equipment_bonus[attribute];
+    if (bonus == 0) return view.points[attribute];
+    return view.points[attribute] + " (" + (bonus > 0 ? "+" : "") + std::to_string(bonus) + ")";
+}
+
 StatsPageView refresh_stats_page(StatsPage& page, CharacterProgression& player,
                                  CharacterEffects effects, const Inventory& inventory,
                                  const UnitTypeHierarchy& unit_types, const StatBook* graphs,
@@ -101,6 +107,7 @@ StatsPageView refresh_stats_page(StatsPage& page, CharacterProgression& player,
         const int total = player.stat(kStats[i], effects);
         view.points[i] = std::to_string(total);
         view.points_colour[i] = stats_figure_colour(total - player.base_stat(kStats[i]));
+        view.equipment_bonus[i] = total - player.stat(kStats[i], CharacterEffects(effects.own()));
     }
 
     // Windows 8-11: `minimumDamageForDisplay` "-"

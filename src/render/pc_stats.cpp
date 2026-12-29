@@ -79,7 +79,7 @@ void PcStats::set(const tl::core::StatsPageView& view, const Figures& figures) {
     // A plus while points are left to place, a minus on an attribute with points pending.
     const bool can_add = view.add_alpha >= 1.0f;
     for (int i = 0; i < 4; ++i) {
-        screen_.set_caption(kAttribute[i], view.points[i]);
+        screen_.set_caption(kAttribute[i], tl::core::stats_page_attribute_text(view, i));
         screen_.set_caption(kDamage[i], view.damage[i]);
         screen_.set_caption(kResist[i], view.resistances[i]);
         screen_.set_hidden(kSpend[i], !can_add);

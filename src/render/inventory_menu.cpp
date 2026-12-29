@@ -2383,7 +2383,7 @@ void InventoryMenu::show_stats_view() {
         // `statwindow_base`.
         set_widget_image(kPanels[i],
                          i == stats_selected_ ? "statwindow_base_rollover" : "statwindow_base");
-        set_widget_text(kPoints[i], v.points[i]);
+        set_widget_text(kPoints[i], tl::core::stats_page_attribute_text(v, i));
         set_widget_text_colour(kPoints[i], colour(v.points_colour[i]));
         set_widget_text(kDamage[i], v.damage[i]);
         set_widget_text_colour(kDamage[i], colour(v.damage_colour[i]));

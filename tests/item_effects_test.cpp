@@ -8,6 +8,7 @@
 #include "core/item_roll.h"
 #include "core/item_sets.h"
 #include "core/stats.h"
+#include "core/stats_page.h"
 #include "core/unit_types.h"
 #include "core/units.h"
 #include "formats/adm.h"
@@ -430,6 +431,62 @@ TL_TEST(character_total_is_its_own_effects_plus_its_inventorys) {
     const tl::core::CharacterProgression character;
     TL_CHECK_EQ(character.strength(total), 17);
     TL_CHECK_EQ(character.strength(&own), 2);
+}
+
+TL_TEST(stats_page_shows_equipment_contributions_without_character_buffs) {
+    World world;
+    const tl::core::UnitTypeHierarchy hierarchy = gear_types();
+    tl::core::Inventory inv;
+    inv.set_effect_context(world.context());
+
+    ItemStats ring = gear("Ring", "RING", 3.0f);
+    ring.affixes.push_back(rolled(affix(
+        "ATTRIBUTES", {effect("PERCENT_STRENGTH", tl::core::kEffectTypePercentStrengthBonus, 10.0f),
+                       effect("DEXTERITY", tl::core::kEffectTypeDexterityBonus, -2.0f),
+                       effect("MAGIC", tl::core::kEffectTypeMagic, 4.0f),
+                       effect("DEFENSE", tl::core::kEffectTypeDefense, -3.0f)})));
+    TL_CHECK(inv.pickup_into_slot(ring, 1, tl::core::Inventory::kFixedSlotCount));
+
+    EffectManager own;
+    own.set_context(item_context(world.table, world.graphs));
+    own.add_effect(effect("BUFF", kStrength, 5.0f, EffectActivation::Dynamic));
+    own.calculate_effect_values();
+    tl::core::ClassProfile profile;
+    profile.strength = 10;
+    profile.dexterity = 10;
+    profile.magic = 10;
+    profile.defense = 10;
+    tl::core::CharacterProgression character;
+    character.init(profile, world.graphs);
+    character.award_stat_points(1);
+    tl::core::StatsPage page;
+    tl::core::open_stats_page(page, character.unspent_stat_points());
+    const tl::core::CharacterEffects effects(&own, &inv);
+    const auto refresh = [&]() {
+        return tl::core::refresh_stats_page(page, character, effects, inv, hierarchy,
+                                             &world.graphs, nullptr);
+    };
+
+    auto view = refresh();
+    TL_CHECK_EQ(tl::core::stats_page_attribute_text(view, 0), std::string("15"));
+    TL_CHECK(inv.equip_into_first_free_location(tl::core::Inventory::kFixedSlotCount, hierarchy,
+                                                nullptr));
+    view = refresh();
+    TL_CHECK_EQ(tl::core::stats_page_attribute_text(view, 0), std::string("19 (+4)"));
+    TL_CHECK_EQ(tl::core::stats_page_attribute_text(view, 1), std::string("8 (-2)"));
+    TL_CHECK_EQ(tl::core::stats_page_attribute_text(view, 2), std::string("14 (+4)"));
+    TL_CHECK_EQ(tl::core::stats_page_attribute_text(view, 3), std::string("7 (-3)"));
+
+    TL_CHECK(tl::core::stats_page_add_point(page, character.unspent_stat_points()));
+    view = refresh();
+    TL_CHECK_EQ(tl::core::stats_page_attribute_text(view, 0), std::string("21 (+5)"));
+    TL_CHECK_EQ(character.strength(), 10);
+    TL_CHECK(inv.unequip(tl::core::equip_location::kRing1, hierarchy));
+    view = refresh();
+    TL_CHECK_EQ(tl::core::stats_page_attribute_text(view, 0), std::string("16"));
+    TL_CHECK_EQ(tl::core::stats_page_attribute_text(view, 1), std::string("10"));
+    TL_CHECK_EQ(tl::core::stats_page_attribute_text(view, 2), std::string("10"));
+    TL_CHECK_EQ(tl::core::stats_page_attribute_text(view, 3), std::string("10"));
 }
 
 }  // namespace
