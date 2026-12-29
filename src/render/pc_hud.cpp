@@ -34,6 +34,10 @@ bool PcHud::create(const std::string& group, unsigned width, unsigned height) {
     pet_.use_imagesets(std::move(sets));
     // Under the console's menus (the inventory at 600) and over the game.
     if (!screen_.create_pc(group, width, height, kLayout, "tl/pchud", 540)) return false;
+    // The port draws the map and its buttons in a separate viewport, not at the PC layout's
+    // original top-right positions.
+    screen_.set_hidden("AutomapPlus", true);
+    screen_.set_hidden("AutomapMinus", true);
     // The layout's captions are its editor's placeholders (`1`): blank until the game says.
     for (const char* text : {"TargetName", "TargetLevel", "TargetDescription", "LevelName",
                              "LargeMessageText", "SmallMessageText"}) {

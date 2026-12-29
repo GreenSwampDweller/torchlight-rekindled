@@ -126,6 +126,8 @@ public:
     void zoom_out() { zoom(5.0f); }
     void set_zoom(float zoom_val);
     float current_zoom() const { return mZoom; }
+    /// The small map's zoom symbol under normalized main-window coordinates.
+    tl::core::AutomapZoomButton zoom_button_at(float x, float y) const;
 
     /// The fog of war as `CLevelState::addAutomap` copies it.
     void revealed_grid(int32_t& width, int32_t& height, std::vector<float>& cells) const;

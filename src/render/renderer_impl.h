@@ -1644,6 +1644,8 @@ struct Renderer::Impl : tl::core::World {
     /// The in-game minimap and automap system.
     Automap automap;
     bool map_toggle_held = false;
+    bool map_zoom_in_held = false;
+    bool map_zoom_out_held = false;
 
     Ogre::Vector3 camera_offset = Ogre::Vector3::ZERO;
     bool camera_follows = false;
