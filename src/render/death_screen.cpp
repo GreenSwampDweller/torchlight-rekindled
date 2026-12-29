@@ -416,6 +416,21 @@ bool DeathScreen::is_hidden(int index) const {
     return false;
 }
 
+int DeathScreen::choice_at(float x, float y) const {
+    if (!built_ || !visible_ || state_.hardcore) return -1;
+    const char* buttons[] = {"Resurrect1", "Resurrect2", "Resurrect3"};
+    for (int choice = 0; choice < 3; ++choice) {
+        const int index = find_widget(buttons[choice]);
+        if (index < 0 || is_hidden(index)) continue;
+        const Node& node = nodes_[static_cast<size_t>(index)];
+        if (x >= node.left && y >= node.top && x <= node.left + node.width &&
+            y <= node.top + node.height) {
+            return choice;
+        }
+    }
+    return -1;
+}
+
 void DeathScreen::set_state(const DeathScreenState& state) {
     state_ = state;
     if (!built_) return;

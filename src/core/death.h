@@ -15,6 +15,26 @@ enum class ResurrectChoice : int {
     Town = 2,      ///< `GUISELECT3` (16): lose nothing, go to town
 };
 
+struct DeathPointerResult {
+    int choice = -1;
+    bool confirm = false;
+};
+
+/// Tracks mouse input across death-screen openings so a held click cannot select a choice.
+class DeathPointer {
+public:
+    DeathPointerResult update(bool open, bool hardcore, bool pointer, float x, float y, bool left,
+                              bool right, int over);
+
+private:
+    bool open_ = false;
+    bool armed_ = false;
+    bool left_ = false;
+    bool have_position_ = false;
+    float x_ = 0.0f;
+    float y_ = 0.0f;
+};
+
 /// `CDieMenu +0xfc` experience, `+0xf8` fame, `+0x100` gold.
 struct DeathPenalty {
     int experience = 0;

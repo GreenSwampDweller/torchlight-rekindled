@@ -432,9 +432,22 @@ tl::core::InputState Renderer::Impl::mouse_as_pad(tl::core::InputState in) {
     if (!tl::core::mouse_controls()) return in;
     // A window can be up before the game first has the input (a tip as a floor opens).
     if (!mouse) mouse = std::make_shared<MouseGame>(*this);
+    const int death_over =
+        in.pointer && death_screen_up ? death_screen.choice_at(in.pointer_x, in.pointer_y) : -1;
+    const tl::core::DeathPointerResult death_input =
+        mouse->death_pointer.update(death_screen_up, config.hardcore, in.pointer, in.pointer_x,
+                                    in.pointer_y, in.pointer_left, in.pointer_right, death_over);
+    if (death_screen_up) {
+        if (death_input.choice >= 0 && death_input.choice != death_selected) {
+            death_selected = death_input.choice;
+            refresh_death_screen();
+        }
+        in.confirm = in.confirm || death_input.confirm;
+        return in;
+    }
     if (inventory_menu.visible()) return mouse->master_menu_pointer(in);
     const bool window = quest_dialog.visible() || modal_screen.visible() || tip_open ||
-                        waypoint_screen.visible() || death_screen_up;
+                        waypoint_screen.visible();
     const bool up = !in.pointer_left && !in.pointer_right;
     if (!window || !mouse->window_armed) {
         mouse->window_armed = window && up;
