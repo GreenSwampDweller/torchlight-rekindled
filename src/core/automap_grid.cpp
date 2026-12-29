@@ -7,6 +7,22 @@
 
 namespace tl::core {
 
+AutomapZoomButton automap_zoom_button(float x, float y, float left, float top, float width,
+                                      float height) {
+    if (width <= 0.0f || height <= 0.0f) return AutomapZoomButton::None;
+    x = (x - left) / width;
+    y = (y - top) / height;
+    if (x >= 209.0f / 256.0f && x < 231.0f / 256.0f &&
+        y >= 23.0f / 256.0f && y < 43.0f / 256.0f) {
+        return AutomapZoomButton::In;
+    }
+    if (x >= 232.0f / 256.0f && x < 252.0f / 256.0f &&
+        y >= 43.0f / 256.0f && y < 63.0f / 256.0f) {
+        return AutomapZoomButton::Out;
+    }
+    return AutomapZoomButton::None;
+}
+
 // CLevel::createAutomapTexture
 AutomapTexture create_automap_texture(const AutomapGridShape& shape,
                                       const std::function<bool(int, int)>& passable) {

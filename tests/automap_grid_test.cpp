@@ -42,6 +42,26 @@ uint8_t pixel(const tl::core::AutomapTexture& t, uint32_t col, uint32_t row) {
 
 }  // namespace
 
+TL_TEST(automap_zoom_buttons_follow_the_ring_texture) {
+    using tl::core::AutomapZoomButton;
+    using tl::core::automap_zoom_button;
+    for (const float width : {0.12f, 0.24f}) {
+        const float left = 0.8f, top = 0.6f, height = 0.24f;
+        const auto point = [&](float x, float y) {
+            return automap_zoom_button(left + x * width / 256.0f, top + y * height / 256.0f,
+                                       left, top, width, height);
+        };
+        TL_CHECK(point(220.0f, 33.0f) == AutomapZoomButton::In);
+        TL_CHECK(point(241.0f, 52.0f) == AutomapZoomButton::Out);
+        TL_CHECK(point(220.0f, 52.0f) == AutomapZoomButton::None);
+        TL_CHECK(point(128.0f, 128.0f) == AutomapZoomButton::None);
+        TL_CHECK(point(-1.0f, 33.0f) == AutomapZoomButton::None);
+        TL_CHECK(point(257.0f, 52.0f) == AutomapZoomButton::None);
+    }
+    TL_CHECK(automap_zoom_button(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f) ==
+             AutomapZoomButton::None);
+}
+
 TL_TEST(automap_texture_sizes_to_a_power_of_two_of_half_the_cells) {
     const Grid grid(40, 20, true);
     const tl::core::AutomapTexture t = grid.texture();

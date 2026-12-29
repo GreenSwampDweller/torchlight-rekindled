@@ -1046,6 +1046,14 @@ void Automap::cycle_mode() {
 
 void Automap::zoom(float delta) { set_zoom(mZoom + delta); }
 
+tl::core::AutomapZoomButton Automap::zoom_button_at(float x, float y) const {
+    if (!is_visible() || mMode != MapMode::Minimap || on_second_screen() || mViewport == nullptr) {
+        return tl::core::AutomapZoomButton::None;
+    }
+    return tl::core::automap_zoom_button(x, y, mViewport->getLeft(), mViewport->getTop(),
+                                         mViewport->getWidth(), mViewport->getHeight());
+}
+
 void Automap::set_zoom(float zoom_val) {
     // `CAutomap::zoom` (Linux) clamps the running total to 20..60 and
     // persists it as KSETTINGS_F_AUTOMAP_ZOOM (default 30).

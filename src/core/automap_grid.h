@@ -14,6 +14,12 @@ namespace tl::core {
 
 class PassabilityMap;
 
+enum class AutomapZoomButton { None, In, Out };
+
+/// Hit-test the zoom symbols in automapoverlay.dds against a normalized viewport.
+AutomapZoomButton automap_zoom_button(float x, float y, float left, float top, float width,
+                                      float height);
+
 /// The level's picture, as `CLevel::createAutomapTexture`
 /// fills its `Ogre::Image`: `PF_R8G8B8`, one pixel per `step` cells, rows along
 /// z and columns along x.

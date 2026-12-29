@@ -139,15 +139,25 @@ void Renderer::Impl::MouseGame::sync_hud(float delta) {
 /// The window of the HUD the pointer is over, if any.
 void Renderer::Impl::MouseGame::step_hud() {
     over_hud.clear();
+    over_map_zoom = tl::core::AutomapZoomButton::None;
     hud_blocks = input.pointer && panes.point(input.pointer_x, input.pointer_y);
     if (pc_hud.ready() && pc_hud.visible() && input.pointer && panes.over.empty()) {
         over_hud = pc_hud.point(input.pointer_x, input.pointer_y);
         hud_blocks =
             hud_blocks || !over_hud.empty() || pc_hud.blocks(input.pointer_x, input.pointer_y);
     }
+    if (input.pointer && !panes.pointed() && !g.hud.letterboxed() &&
+        (g.game_hud.wanted() || g.config.headless)) {
+        over_map_zoom = g.automap.zoom_button_at(input.pointer_x, input.pointer_y);
+        if (over_map_zoom != tl::core::AutomapZoomButton::None) {
+            over_hud.clear();
+            hud_blocks = true;
+        }
+    }
     // The foldout stands over the game: the pointer inside it is the interface's.
     if (input.pointer && foldout.holds(input.pointer_x, input.pointer_y)) {
         over_hud.clear();
+        over_map_zoom = tl::core::AutomapZoomButton::None;
         hud_blocks = true;
     }
     if (foldout.shown() && !pc_hud.visible()) foldout.hide();
@@ -345,6 +355,13 @@ bool Renderer::Impl::MouseGame::over_hud_takes(const tl::core::MouseButtons& but
                     input.hold_position);
         return true;
     }
+    if (over_map_zoom != tl::core::AutomapZoomButton::None) {
+        if (buttons.left_pressed) {
+            if (over_map_zoom == tl::core::AutomapZoomButton::In) g.automap.zoom_in();
+            else g.automap.zoom_out();
+        }
+        return true;
+    }
     if (over_hud.empty()) return true;
     if (over_hud.rfind("SkillSlot", 0) == 0) {
         const long number = std::strtol(over_hud.c_str() + 9, nullptr, 10);
@@ -432,9 +449,22 @@ tl::core::InputState Renderer::Impl::mouse_as_pad(tl::core::InputState in) {
     if (!tl::core::mouse_controls()) return in;
     // A window can be up before the game first has the input (a tip as a floor opens).
     if (!mouse) mouse = std::make_shared<MouseGame>(*this);
+    const int death_over =
+        in.pointer && death_screen_up ? death_screen.choice_at(in.pointer_x, in.pointer_y) : -1;
+    const tl::core::DeathPointerResult death_input =
+        mouse->death_pointer.update(death_screen_up, config.hardcore, in.pointer, in.pointer_x,
+                                    in.pointer_y, in.pointer_left, in.pointer_right, death_over);
+    if (death_screen_up) {
+        if (death_input.choice >= 0 && death_input.choice != death_selected) {
+            death_selected = death_input.choice;
+            refresh_death_screen();
+        }
+        in.confirm = in.confirm || death_input.confirm;
+        return in;
+    }
     if (inventory_menu.visible()) return mouse->master_menu_pointer(in);
     const bool window = quest_dialog.visible() || modal_screen.visible() || tip_open ||
-                        waypoint_screen.visible() || death_screen_up;
+                        waypoint_screen.visible();
     const bool up = !in.pointer_left && !in.pointer_right;
     if (!window || !mouse->window_armed) {
         mouse->window_armed = window && up;

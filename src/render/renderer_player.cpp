@@ -491,6 +491,10 @@ void Renderer::Impl::drive_player(float delta) {
     // the pad itself.
     const tl::core::InputState in =
         mouse_as_pad(cinematic_open ? tl::core::InputState{} : tl::core::poll_input());
+    const bool map_zoom_in_edge = in.map_zoom_in && !map_zoom_in_held;
+    const bool map_zoom_out_edge = in.map_zoom_out && !map_zoom_out_held;
+    map_zoom_in_held = in.map_zoom_in;
+    map_zoom_out_held = in.map_zoom_out;
     // + / Start: the Pause Menu. It,
     // Options and the debug menu (a DIVERGENCE, debug_menu_open) have the pad.
     const bool quit_edge = in.quit && !quit_held;
@@ -781,10 +785,10 @@ void Renderer::Impl::drive_player(float delta) {
             automap.cycle_mode();
         }
     }
-    if (in.map_zoom_in) {
+    if (tl::core::mouse_controls() ? map_zoom_in_edge : in.map_zoom_in) {
         automap.zoom_in();
     }
-    if (in.map_zoom_out) {
+    if (tl::core::mouse_controls() ? map_zoom_out_edge : in.map_zoom_out) {
         automap.zoom_out();
     }
 
