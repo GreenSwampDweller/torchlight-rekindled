@@ -100,6 +100,51 @@ TL_TEST(death_screen_text_fills_the_tokens) {
     TL_CHECK_EQ(tl::core::death_screen_title(true), std::string("Death"));
 }
 
+TL_TEST(death_pointer_selects_only_the_choice_under_the_cursor) {
+    tl::core::DeathPointer pointer;
+    auto result = pointer.update(true, false, true, 0.5f, 0.3f, false, false, 1);
+    TL_CHECK_EQ(result.choice, 1);
+    TL_CHECK(!result.confirm);
+    result = pointer.update(true, false, true, 0.5f, 0.3f, true, false, 1);
+    TL_CHECK_EQ(result.choice, 1);
+    TL_CHECK(result.confirm);
+    result = pointer.update(true, false, true, 0.5f, 0.3f, true, false, 1);
+    TL_CHECK_EQ(result.choice, -1);
+    TL_CHECK(!result.confirm);
+    pointer.update(true, false, true, 0.1f, 0.1f, false, false, -1);
+    result = pointer.update(true, false, true, 0.1f, 0.1f, true, false, -1);
+    TL_CHECK_EQ(result.choice, -1);
+    TL_CHECK(!result.confirm);
+    pointer.update(true, false, false, 0.0f, 0.0f, false, false, -1);
+    result = pointer.update(true, false, false, 0.0f, 0.0f, true, false, 0);
+    TL_CHECK_EQ(result.choice, -1);
+    TL_CHECK(!result.confirm);
+}
+
+TL_TEST(death_pointer_requires_release_and_never_selects_in_hardcore) {
+    tl::core::DeathPointer pointer;
+    auto result = pointer.update(true, false, true, 0.5f, 0.3f, true, false, 0);
+    TL_CHECK(!result.confirm);
+    pointer.update(true, false, true, 0.5f, 0.3f, false, true, 0);
+    result = pointer.update(true, false, true, 0.5f, 0.3f, true, true, 0);
+    TL_CHECK(!result.confirm);
+    pointer.update(true, false, true, 0.5f, 0.3f, false, false, 0);
+    result = pointer.update(true, true, true, 0.5f, 0.3f, true, false, 0);
+    TL_CHECK_EQ(result.choice, -1);
+    TL_CHECK(!result.confirm);
+    pointer.update(false, false, false, 0.0f, 0.0f, false, false, -1);
+    result = pointer.update(true, false, true, 0.5f, 0.3f, true, false, 2);
+    TL_CHECK(!result.confirm);
+    pointer.update(true, false, true, 0.5f, 0.3f, false, false, 2);
+    result = pointer.update(true, false, true, 0.5f, 0.3f, true, false, 2);
+    TL_CHECK_EQ(result.choice, 2);
+    TL_CHECK(result.confirm);
+    pointer.update(true, false, true, 0.5f, 0.3f, false, false, 0);
+    result = pointer.update(true, false, true, 0.5f, 0.3f, true, false, 0);
+    TL_CHECK_EQ(result.choice, 0);
+    TL_CHECK(result.confirm);
+}
+
 TL_TEST(negative_awards_floor_at_zero) {
     tl::core::Inventory bag;
     bag.set_gold(30);

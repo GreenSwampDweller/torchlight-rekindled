@@ -53,6 +53,9 @@ public:
     void set_state(const DeathScreenState& state);
     const DeathScreenState& state() const { return state_; }
 
+    /// The visible resurrection button under normalized screen coordinates, or -1.
+    int choice_at(float x, float y) const;
+
     void resize(unsigned width, unsigned height);
 
 private:

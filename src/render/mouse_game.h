@@ -95,6 +95,7 @@ struct Renderer::Impl::MouseGame final : tl::core::MouseHost {
     bool pointer_seen = false;
     /// A console window has the input and both buttons have been up since it opened.
     bool window_armed = false;
+    tl::core::DeathPointer death_pointer;
     std::uint16_t keys_was = 0;
     std::uint32_t pc_keys_was = 0;
     /// The player's AI state as the clicks set it (`+0x330`): 0, 3, 4, 0xd or 0xf. The

@@ -5,6 +5,34 @@
 #include <algorithm>
 
 namespace tl::core {
+
+DeathPointerResult DeathPointer::update(bool open, bool hardcore, bool pointer, float x, float y,
+                                        bool left, bool right, int over) {
+    if (!open) {
+        *this = DeathPointer{};
+        return {};
+    }
+    if (!open_) {
+        open_ = true;
+        left_ = left;
+    }
+    const bool pressed = left && !left_;
+    left_ = left;
+    const bool moved = pointer && (!have_position_ || x != x_ || y != y_);
+    if (pointer) {
+        x_ = x;
+        y_ = y;
+        have_position_ = true;
+    } else {
+        have_position_ = false;
+    }
+    if (!armed_ && !left && !right) armed_ = true;
+    if (hardcore || !pointer || over < 0 || over >= 3) return {};
+    DeathPointerResult result;
+    if (moved || (armed_ && pressed)) result.choice = over;
+    result.confirm = armed_ && pressed;
+    return result;
+}
 namespace {
 
 // `CMasterResourceManager::experienceGate`/`fameGate`: level 0 is 0; a level past
