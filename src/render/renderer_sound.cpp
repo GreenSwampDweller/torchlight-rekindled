@@ -79,6 +79,7 @@ void Renderer::Impl::pick_up_targeted_item() {
     bag_event_at_set = false;
     if (landed < 0) {
         // `getItem`: no room anywhere, for a player.
+        play_voice(tl::core::SoundSlot::VoiceInventoryFull);
         queue_tip(tl::core::ContextTip::InventoryFull);
         return;
     }
