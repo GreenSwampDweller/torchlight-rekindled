@@ -104,7 +104,7 @@ bool pick_at(const PickCandidate* candidates, std::size_t count, float x, float 
     bool found = false;
     for (std::size_t i = 0; i < count; ++i) {
         const PickCandidate& c = candidates[i];
-        if (!(0.0f < c.box.high.z)) continue;
+        if (!c.targetable || !(0.0f < c.box.high.z)) continue;
         const float priority = pick_priority(c);
         if (priority < best && c.box.low.x <= x && c.box.low.y <= y && x <= c.box.high.x &&
             y <= c.box.high.y) {

@@ -52,6 +52,8 @@ struct PickCandidate {
     int32_t alignment = 2;
     /// Passed through.
     std::uint64_t id = 0;
+    /// Characters with a disabled unit TARGETABLE flag cannot be selected.
+    bool targetable = true;
 };
 
 /// The depth a candidate competes with: the box's nearest depth, with 800 added for a

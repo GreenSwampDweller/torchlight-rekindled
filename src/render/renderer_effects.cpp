@@ -247,6 +247,7 @@ bool Renderer::Impl::selected_unit(std::string& unit, bool& hostile, int64_t& no
         candidate.z = where.z;
         // Not in the book: no readable `.DAT`, so no enemy.
         const tl::core::UnitStats* stats = unit_book.find(name);
+        if (stats != nullptr && !stats->targetable) return;
         candidate.hostile = stats != nullptr && unit_hostile(node_id, *stats);
 
         // INVENTED: which harmless units may be pointed at; the original's team and type test

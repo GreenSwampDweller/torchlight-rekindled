@@ -103,6 +103,26 @@ TL_TEST(mouse_pick_prefers_enemies_then_the_nearest) {
     TL_CHECK(!pick_at(three, 3, 0.9f, 0.9f, &id));
 }
 
+TL_TEST(mouse_pick_skips_untargetable_characters) {
+    const ScreenMatrix m = simple_camera();
+    const Vec3 lo{-0.5f, 0.0f, -0.5f};
+    const Vec3 hi{0.5f, 2.0f, 0.5f};
+    PickCandidate rat;
+    rat.box = character_screen_box(m, Vec3{0.0f, 0.0f, -5.0f}, lo, hi);
+    rat.id = 1;
+    rat.targetable = false;
+    PickCandidate npc;
+    npc.box = character_screen_box(m, Vec3{0.0f, 0.0f, -10.0f}, lo, hi);
+    npc.alignment = 1;
+    npc.id = 2;
+
+    std::uint64_t id = 0;
+    TL_CHECK(!pick_at(&rat, 1, 0.0f, 0.02f, &id));
+    const PickCandidate overlap[] = {rat, npc};
+    TL_CHECK(pick_at(overlap, 2, 0.0f, 0.02f, &id));
+    TL_CHECK_EQ(id, std::uint64_t{2});
+}
+
 TL_TEST(mouse_pick_distance_to_plane) {
     const Vec3 up{0.0f, 1.0f, 0.0f};
     TL_CHECK(near(distance_to_plane(Vec3{0, 10, 0}, Vec3{0, -1, 0}, up, 2.0f), 8.0f));
